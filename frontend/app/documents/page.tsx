@@ -13,7 +13,8 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, Input, PageHeader, Select } from "@/components/ui/primitives";
+import { Card, Input, PageHeader, Select, TiltCard3D } from "@/components/ui/primitives";
+import { FinancialCanvasWave } from "@/components/ui/FinancialCanvasWave";
 import { apiFetch } from "@/lib/api";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { BuyerProfile, DocumentItem, InvoiceSummary } from "@/types";
@@ -105,10 +106,19 @@ export default function DocumentsPage() {
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left Column: Upload & Document List */}
         <div className="space-y-4 lg:col-span-5">
-          <Card className="p-4 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Quick Upload to Invoice Case
-            </p>
+          <TiltCard3D accent="spectrum" className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Quick Upload to Invoice Case
+              </p>
+              <div className="flex gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                <span className="h-2 w-2 rounded-full bg-[#3578F6]" />
+                <span className="h-2 w-2 rounded-full bg-[#8B5CF6]" />
+                <span className="h-2 w-2 rounded-full bg-[#F97316]" />
+              </div>
+            </div>
+            <FinancialCanvasWave className="h-9 w-full rounded-lg bg-slate-950/90" />
             <div className="grid gap-2 sm:grid-cols-2">
               <Select
                 value={uploadInvoiceId || invoices?.[0]?.id || ""}
@@ -162,7 +172,7 @@ export default function DocumentsPage() {
                 }}
               />
             </label>
-          </Card>
+          </TiltCard3D>
 
           <Card className="p-3 space-y-2">
             <div className="relative">
