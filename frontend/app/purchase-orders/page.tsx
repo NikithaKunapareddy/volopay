@@ -13,6 +13,8 @@ import {
   PageHeader,
   Select,
   StatusBadge,
+  TiltAccent,
+  TiltCard3D,
 } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -90,7 +92,7 @@ export default function PurchaseOrdersPage() {
         title="Purchase Orders & Utilization"
         subtitle="Track buyer purchase orders, GRN confirmations, billed value, and remaining billable limits."
         actions={
-          <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Button variant="spectrum" size="sm" onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" />
             Register Purchase Order
           </Button>
@@ -137,7 +139,8 @@ export default function PurchaseOrdersPage() {
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {pos.map((po) => {
+          {pos.map((po, idx) => {
+            const accents: TiltAccent[] = ["blue", "emerald", "violet", "orange", "red"];
             const totalQty = po.lines.reduce((s, l) => s + Number(l.ordered_quantity), 0);
             const billedQty = po.lines.reduce((s, l) => s + Number(l.billed_quantity), 0);
             const pct = totalQty > 0 ? Math.min(100, Math.round((billedQty / totalQty) * 100)) : 0;
@@ -148,13 +151,17 @@ export default function PurchaseOrdersPage() {
             const remainingVal = Math.max(0, Number(po.total_amount) - billedVal);
 
             return (
-              <Card key={po.id} className="flex flex-col justify-between p-5">
+              <TiltCard3D
+                key={po.id}
+                accent={accents[idx % accents.length]}
+                className="flex flex-col justify-between p-5"
+              >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <Link
                         href={`/purchase-orders/${po.id}`}
-                        className="text-base font-bold text-slate-900 hover:text-[#315EF5] dark:text-white"
+                        className="text-base font-bold text-slate-900 hover:text-[#3578F6] dark:text-white"
                       >
                         {po.po_number}
                       </Link>
@@ -176,9 +183,9 @@ export default function PurchaseOrdersPage() {
                         {billedQty} / {totalQty} units billed
                       </span>
                     </div>
-                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#315EF5] to-[#0DAD83] transition-all"
+                        className="animate-spectrum h-full rounded-full bg-gradient-to-r from-[#8B5CF6] via-[#3578F6] to-[#10B981] transition-all"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -191,13 +198,13 @@ export default function PurchaseOrdersPage() {
                       </div>
                       <div>
                         <p className="text-slate-500">Billed</p>
-                        <p className="font-semibold text-blue-700 dark:text-blue-400">
+                        <p className="font-semibold text-[#8B5CF6] dark:text-violet-400">
                           {formatCurrency(billedVal, po.currency)}
                         </p>
                       </div>
                       <div>
                         <p className="text-slate-500">Remaining</p>
-                        <p className="font-semibold text-teal-700 dark:text-teal-400">
+                        <p className="font-semibold text-[#10B981] dark:text-emerald-400">
                           {formatCurrency(remainingVal, po.currency)}
                         </p>
                       </div>
@@ -207,17 +214,16 @@ export default function PurchaseOrdersPage() {
 
                 <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                   <div className="flex items-center gap-1.5 text-slate-500">
-                    <PackageCheck className="h-3.5 w-3.5 text-teal-600" />
+                    <PackageCheck className="h-3.5 w-3.5 text-[#10B981]" />
                     <span>{po.goods_receipts.length} GRN(s) recorded</span>
                   </div>
-                  <Link
-                    href={`/purchase-orders/${po.id}`}
-                    className="inline-flex items-center gap-1 font-semibold text-[#315EF5] hover:underline"
-                  >
-                    Inspect Lines &amp; GRNs <ArrowUpRight className="h-3.5 w-3.5" />
+                  <Link href={`/purchase-orders/${po.id}`}>
+                    <Button variant="violet" size="sm">
+                      Inspect Lines <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Button>
                   </Link>
                 </div>
-              </Card>
+              </TiltCard3D>
             );
           })}
         </div>
