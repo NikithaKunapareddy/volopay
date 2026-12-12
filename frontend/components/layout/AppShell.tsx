@@ -32,6 +32,7 @@ import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/lib/theme";
 import { CommandPalette } from "@/components/layout/CommandPalette";
+import { Button } from "@/components/ui/primitives";
 import { DashboardSummary } from "@/types";
 
 const NAV_GROUPS = [
@@ -131,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col border-r border-slate-800/70 bg-[#101629] text-slate-200">
       <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
         <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5548E8] to-[#3568F5] text-white shadow-md shadow-indigo-600/30">
+          <div className="animate-spectrum flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#10B981] via-[#3578F6] to-[#8B5CF6] text-white shadow-md shadow-indigo-600/35">
             <ShieldCheck className="h-5 w-5" />
           </div>
           {!isCollapsed && (
@@ -194,7 +195,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {active && (
                       <motion.span
                         layoutId="activeNavIndicator"
-                        className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#5548E8] to-[#3568F5] shadow-sm"
+                        className="animate-spectrum absolute inset-0 rounded-lg bg-gradient-to-r from-[#8B5CF6] via-[#3578F6] to-[#10B981] shadow-md shadow-blue-600/25"
                         transition={{ type: "spring", stiffness: 380, damping: 32 }}
                       />
                     )}
@@ -347,12 +348,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
             <ThemeToggle />
 
-            <Link
-              href="/invoices/new"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#5548E8] to-[#3568F5] px-3 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-95"
-            >
-              <FilePlus2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">New Invoice</span>
+            <Link href="/invoices/new">
+              <Button variant="spectrum" size="sm">
+                <FilePlus2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">New Invoice</span>
+              </Button>
             </Link>
           </div>
         </header>
