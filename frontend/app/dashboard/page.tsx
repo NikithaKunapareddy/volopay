@@ -31,7 +31,9 @@ import {
   YAxis,
 } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, StatusBadge } from "@/components/ui/primitives";
+import { Button, StatusBadge, TiltCard3D, TiltAccent } from "@/components/ui/primitives";
+import { ThreePrismHero } from "@/components/ui/ThreePrismHero";
+import { FinancialCanvasWave } from "@/components/ui/FinancialCanvasWave";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
@@ -87,19 +89,28 @@ export default function FinFlowDashboardPage() {
 
   const sparkTrend = (summary?.monthly_trend || []).map((m) => ({ name: m.month, v: m.value }));
 
-  const kpis = [
+  const kpis: {
+    label: string;
+    value: string;
+    sub: string;
+    color: string;
+    accent: TiltAccent;
+    icon: typeof IndianRupee;
+  }[] = [
     {
       label: "Total Invoice Value",
       value: formatCurrency(totalValue, "INR"),
       sub: `${summary?.total_invoices || 0} active cases`,
       color: "#3578F6",
+      accent: "blue",
       icon: IndianRupee,
     },
     {
       label: "Outstanding Receivables",
       value: formatCurrency(summary?.outstanding_value || 0, "INR"),
       sub: `${analytics?.overdue_count || 0} overdue invoices`,
-      color: "#39D6E8",
+      color: "#8B5CF6",
+      accent: "violet",
       icon: Clock,
     },
     {
@@ -107,56 +118,76 @@ export default function FinFlowDashboardPage() {
       value: formatCurrency(blockedVal, "INR"),
       sub: `${summary?.blocked_invoices || 0} blocked cases`,
       color: "#F16A73",
+      accent: "red",
       icon: ShieldAlert,
     },
     {
       label: "Ready for Submission",
       value: formatCurrency(readyVal, "INR"),
       sub: `${summary?.ready_for_submission_invoices || 0} certified ready`,
-      color: "#24C7A4",
+      color: "#10B981",
+      accent: "emerald",
       icon: CheckCircle2,
     },
   ];
 
   return (
     <AppShell>
-      {/* Header */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#101828] dark:text-[#F4F7FC]">
-            Overview
-          </h1>
-          <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
-            Live invoice readiness, receivables exposure, and buyer compliance telemetry
-          </p>
+      {/* Header with 3D Telemetry Stage */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-[#24344D] dark:bg-[#101A2B]/90">
+        <div className="flex items-center gap-4">
+          <div className="hidden h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200/70 bg-slate-950/90 dark:border-[#24344D] sm:block">
+            <ThreePrismHero compact className="h-20 w-24" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-[#101828] dark:text-[#F4F7FC]">
+              Overview
+            </h1>
+            <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
+              Live invoice readiness, receivables exposure, and buyer compliance telemetry
+            </p>
+            <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-[#667085] dark:text-[#9DAEC3]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#3578F6]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#F16A73]" />
+              <span className="ml-1">Multi-Buyer Deterministic Telemetry Active</span>
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => refetch()}>
-            <RefreshCw className="h-3.5 w-3.5" /> Sync
+          <Button variant="emerald" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="h-3.5 w-3.5" /> Sync Live
           </Button>
           <Link href="/settings/mcp">
-            <Button variant="outline" size="sm">
-              <Cpu className="h-3.5 w-3.5 text-[#39D6E8]" /> Claude MCP
+            <Button variant="violet" size="sm">
+              <Cpu className="h-3.5 w-3.5" /> Claude MCP
             </Button>
           </Link>
           <Link href="/invoices/new">
-            <Button size="sm" className="bg-[#3578F6] hover:bg-[#4D8CFF]">
+            <Button variant="spectrum" size="sm">
               <FilePlus2 className="h-3.5 w-3.5" /> New Invoice
             </Button>
           </Link>
         </div>
       </div>
 
+      {/* Real-time HTML5 2D Canvas Signal Wave */}
+      <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/80 px-3 py-1.5 shadow-sm dark:border-[#24344D] dark:bg-[#101A2B]">
+        <FinancialCanvasWave className="h-12 w-full" />
+      </div>
+
       {isLoading || !summary ? (
         <div className="h-72 animate-pulse rounded-2xl bg-slate-200/40 dark:bg-[#152238]" />
       ) : (
         <div className="space-y-5">
-          {/* TOP ROW: 4 Compact KPI Sparkline Panels (FinFlow Reference) */}
+          {/* TOP ROW: 4 3D-Tilt KPI Sparkline Panels (FinFlow Reference) */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((kpi) => {
               const Icon = kpi.icon;
               return (
-                <div key={kpi.label} className={panelCls}>
+                <TiltCard3D key={kpi.label} accent={kpi.accent} className="p-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-[#667085] dark:text-[#9DAEC3]">
                       {kpi.label}
@@ -184,7 +215,7 @@ export default function FinFlowDashboardPage() {
                       </ResponsiveContainer>
                     </div>
                   </div>
-                </div>
+                </TiltCard3D>
               );
             })}
           </div>
