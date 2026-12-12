@@ -5,8 +5,18 @@
 @layer base {
   html,
   body {
-    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+    @apply bg-[#F5F7FB] text-[#101828] antialiased transition-colors duration-200 dark:bg-[#0B1220] dark:text-[#F4F7FC];
   }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 ::-webkit-scrollbar {
@@ -17,7 +27,7 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-slate-300 dark:bg-slate-700;
+  @apply rounded-full bg-slate-300/80 dark:bg-slate-700/80;
 }
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-slate-400 dark:bg-slate-600;

@@ -12,51 +12,37 @@ import {
   CheckCircle2,
   Download,
   Edit3,
-  ExternalLink,
   FileText,
-  GitCompare,
+  GitBranch,
   Play,
   Send,
-  Trash2,
   Upload,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { ValidationPipelineFlow } from "@/components/workflow/ValidationPipelineFlow";
 import {
   Button,
-  Card,
   Input,
   Modal,
-  PageHeader,
   Select,
   StatusBadge,
   Textarea,
 } from "@/components/ui/primitives";
 import { apiFetch, downloadProtectedFile } from "@/lib/api";
-import { formatBytes, formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import {
-  ActivityEvent,
   InvoiceDetail,
   PurchaseOrder,
-  SubmissionChecklist,
   ValidationFinding,
   ValidationRun,
 } from "@/types";
 
-type DetailTab = "validation" | "po_match" | "overview" | "documents" | "certificate" | "activity";
-
-const LIFECYCLE_STAGES = [
-  "DRAFT",
-  "READY_FOR_SUBMISSION",
-  "SUBMITTED",
-  "ACKNOWLEDGED",
-  "PAID",
-];
-
-export default function InvoiceDetailWorkspacePage() {
+export default function InvoiceDocumentAndPipelineWorkspace() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
 
-  const [tab, setTab] = useState<DetailTab>("validation");
   const [banner, setBanner] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
@@ -69,6 +55,8 @@ export default function InvoiceDetailWorkspacePage() {
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [selectedDocId, setSelectedDocId] = useState<string>("");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(100);
+  const [rightMode, setRightMode] = useState<"fields" | "pipeline" | "po_match">("fields");
 
   const { data: invoice, isLoading } = useQuery({
     queryKey: ["invoice", id],
@@ -77,8 +65,7 @@ export default function InvoiceDetailWorkspacePage() {
 
   const { data: po } = useQuery({
     queryKey: ["invoice-po", invoice?.purchase_order_id],
-    queryFn: () =>
-      apiFetch<PurchaseOrder>(`/api/v1/purchase-orders/${invoice!.purchase_order_id}`),
+    queryFn: () => apiFetch<PurchaseOrder>(`/api/v1/purchase-orders/${invoice!.purchase_order_id}`),
     enabled: Boolean(invoice?.purchase_order_id),
   });
 
@@ -87,45 +74,12 @@ export default function InvoiceDetailWorkspacePage() {
     queryFn: () => apiFetch<ValidationRun[]>(`/api/v1/invoices/${id}/validation-runs`),
   });
 
-  const { data: compare } = useQuery({
-    queryKey: ["invoice-compare", id],
-    queryFn: () =>
-      apiFetch<{
-        has_comparison: boolean;
-        previous_run_number?: number;
-        previous_status?: string;
-        latest_run_number?: number;
-        latest_status?: string;
-        resolved_since_previous?: { finding_code: string; title: string }[];
-        new_findings?: { finding_code: string; title: string }[];
-      }>(`/api/v1/invoices/${id}/validation-compare`),
-  });
-
-  const { data: checklist } = useQuery({
-    queryKey: ["invoice-checklist", id],
-    queryFn: () => apiFetch<SubmissionChecklist>(`/api/v1/invoices/${id}/checklist`),
-  });
-
   const { data: certData } = useQuery({
     queryKey: ["invoice-cert", id],
     queryFn: () =>
-      apiFetch<{
-        certificate: {
-          certificate_code: string;
-          overall_readiness: string;
-          rule_config_version: number;
-          passed_checks: number;
-          failed_checks: number;
-          warning_checks: number;
-          documents_verified: string[];
-          issued_at: string;
-        } | null;
-      }>(`/api/v1/invoices/${id}/certificate`),
-  });
-
-  const { data: activity } = useQuery({
-    queryKey: ["invoice-activity", id],
-    queryFn: () => apiFetch<ActivityEvent[]>(`/api/v1/activity?entity_type=INVOICE&entity_id=${id}`),
+      apiFetch<{ certificate: { certificate_code: string } | null }>(
+        `/api/v1/invoices/${id}/certificate`
+      ),
   });
 
   useEffect(() => {
@@ -142,12 +96,8 @@ export default function InvoiceDetailWorkspacePage() {
       return;
     }
     apiFetch<{ download_url: string }>(`/api/v1/documents/${selectedDocId}/download-url`)
-      .then((r) => {
-        if (active) setPreviewUrl(r.download_url);
-      })
-      .catch(() => {
-        if (active) setPreviewUrl(null);
-      });
+      .then((r) => active && setPreviewUrl(r.download_url))
+      .catch(() => active && setPreviewUrl(null));
     return () => {
       active = false;
     };
@@ -169,7 +119,6 @@ export default function InvoiceDetailWorkspacePage() {
     invoice_date: "",
     due_date: "",
     supplier_gstin: "",
-    notes: "",
   });
 
   const openEditModal = () => {
@@ -179,7 +128,6 @@ export default function InvoiceDetailWorkspacePage() {
       invoice_date: invoice.invoice_date,
       due_date: invoice.due_date || "",
       supplier_gstin: invoice.supplier_gstin || "",
-      notes: invoice.notes || "",
     });
     setEditLines(
       invoice.lines.map((l) => ({
@@ -198,12 +146,8 @@ export default function InvoiceDetailWorkspacePage() {
   const refreshAll = () => {
     qc.invalidateQueries({ queryKey: ["invoice", id] });
     qc.invalidateQueries({ queryKey: ["invoice-runs", id] });
-    qc.invalidateQueries({ queryKey: ["invoice-compare", id] });
-    qc.invalidateQueries({ queryKey: ["invoice-checklist", id] });
     qc.invalidateQueries({ queryKey: ["invoice-cert", id] });
-    qc.invalidateQueries({ queryKey: ["invoice-activity", id] });
     qc.invalidateQueries({ queryKey: ["invoices"] });
-    qc.invalidateQueries({ queryKey: ["dashboard-summary"] });
   };
 
   const validateMut = useMutation({
@@ -212,41 +156,30 @@ export default function InvoiceDetailWorkspacePage() {
       refreshAll();
       setBanner({
         type: run.overall_status === "READY_FOR_SUBMISSION" ? "ok" : "err",
-        text: `Validation Run #${run.run_number}: ${run.overall_status.replace(/_/g, " ")} (${run.passed_checks}/${run.total_checks} checks passed).`,
+        text: `Run #${run.run_number}: ${run.overall_status.replace(/_/g, " ")} (${run.passed_checks}/${run.total_checks} checks passed).`,
       });
     },
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Validation failed" }),
   });
 
   const certMut = useMutation({
     mutationFn: () => apiFetch(`/api/v1/invoices/${id}/certificate`, { method: "POST" }),
     onSuccess: () => {
       refreshAll();
-      setTab("certificate");
-      setBanner({ type: "ok", text: "Readiness Certificate issued and stored." });
+      setBanner({ type: "ok", text: "Readiness Certificate issued." });
     },
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Certification failed" }),
   });
 
   const editMut = useMutation({
     mutationFn: () =>
       apiFetch(`/api/v1/invoices/${id}`, {
         method: "PATCH",
-        body: JSON.stringify({
-          invoice_number: editHeader.invoice_number,
-          invoice_date: editHeader.invoice_date,
-          due_date: editHeader.due_date || null,
-          supplier_gstin: editHeader.supplier_gstin || null,
-          notes: editHeader.notes || null,
-          lines: editLines,
-        }),
+        body: JSON.stringify({ ...editHeader, lines: editLines }),
       }),
     onSuccess: () => {
       setEditOpen(false);
       refreshAll();
-      setBanner({ type: "ok", text: "Invoice updated. Re-run validation to certify readiness." });
+      setBanner({ type: "ok", text: "Invoice fields saved. Run validation to re-verify." });
     },
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Update failed" }),
   });
 
   const uploadMut = useMutation({
@@ -261,41 +194,29 @@ export default function InvoiceDetailWorkspacePage() {
       setUploadOpen(false);
       setUploadFile(null);
       refreshAll();
-      setBanner({ type: "ok", text: "Document uploaded securely." });
+      setBanner({ type: "ok", text: "Document uploaded to FirstPass Storage." });
     },
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Upload failed" }),
-  });
-
-  const deleteDocMut = useMutation({
-    mutationFn: (docId: string) => apiFetch(`/api/v1/documents/${docId}`, { method: "DELETE" }),
-    onSuccess: () => refreshAll(),
   });
 
   const findingActionMut = useMutation({
     mutationFn: () => {
       if (!findingModal) throw new Error("No finding");
-      const endpoint =
-        findingModal.mode === "waive"
-          ? `/api/v1/invoices/${id}/findings/${findingModal.finding.id}/waive`
-          : `/api/v1/invoices/${id}/findings/${findingModal.finding.id}/resolve`;
-      return apiFetch(endpoint, {
-        method: "POST",
-        body: JSON.stringify({ resolution_reason: resolutionReason }),
-      });
+      return apiFetch(
+        `/api/v1/invoices/${id}/findings/${findingModal.finding.id}/${findingModal.mode}`,
+        { method: "POST", body: JSON.stringify({ resolution_reason: resolutionReason }) }
+      );
     },
     onSuccess: () => {
       setFindingModal(null);
       setResolutionReason("");
       refreshAll();
     },
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Action failed" }),
   });
 
   const statusMut = useMutation({
-    mutationFn: (action: "mark-ready" | "mark-submitted" | "mark-acknowledged" | "mark-disputed" | "mark-paid") =>
+    mutationFn: (action: "mark-submitted" | "mark-acknowledged" | "mark-paid") =>
       apiFetch(`/api/v1/invoices/${id}/${action}`, { method: "POST" }),
     onSuccess: () => refreshAll(),
-    onError: (e) => setBanner({ type: "err", text: e instanceof Error ? e.message : "Transition failed" }),
   });
 
   const latestRun = runs?.[0] || null;
@@ -314,30 +235,18 @@ export default function InvoiceDetailWorkspacePage() {
             invLine.item_code &&
             p.item_code.trim().toUpperCase() === invLine.item_code.trim().toUpperCase()
         );
-      if (!m) {
-        rows.push({
-          label: `${invLine.item_code || invLine.description} (Match)`,
-          poVal: "Not on PO",
-          invVal: invLine.description,
-          match: false,
-        });
-        continue;
-      }
-      const poQty = Number(m.remaining_quantity || m.ordered_quantity);
-      const invQty = Number(invLine.quantity);
+      if (!m) continue;
       rows.push({
-        label: `${m.item_code || m.description} — Qty`,
+        label: `${m.item_code || m.description} Qty`,
         poVal: String(Number(m.ordered_quantity)),
-        invVal: String(invQty),
-        match: invQty <= poQty && invQty > 0,
+        invVal: String(Number(invLine.quantity)),
+        match: Number(invLine.quantity) <= Number(m.remaining_quantity || m.ordered_quantity),
       });
-      const poPrice = Number(m.unit_price);
-      const invPrice = Number(invLine.unit_price);
       rows.push({
-        label: `${m.item_code || m.description} — Unit Price`,
-        poVal: formatCurrency(poPrice, po.currency),
-        invVal: formatCurrency(invPrice, invoice.currency),
-        match: Math.abs(poPrice - invPrice) < 0.01,
+        label: `${m.item_code || m.description} Unit Price`,
+        poVal: formatCurrency(m.unit_price, po.currency),
+        invVal: formatCurrency(invLine.unit_price, invoice.currency),
+        match: Math.abs(Number(m.unit_price) - Number(invLine.unit_price)) < 0.01,
       });
     }
     return rows;
@@ -346,273 +255,306 @@ export default function InvoiceDetailWorkspacePage() {
   if (isLoading || !invoice) {
     return (
       <AppShell>
-        <Card className="p-8 text-center text-sm text-slate-500">Loading investigation workspace...</Card>
+        <div className="h-96 animate-pulse rounded-2xl bg-slate-200/40 dark:bg-[#152238]" />
       </AppShell>
     );
   }
 
   return (
     <AppShell>
-      <div className="mb-3">
-        <Link
-          href="/invoices"
-          className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Invoice Cases
-        </Link>
-      </div>
-
-      <PageHeader
-        title={`Invoice ${invoice.invoice_number}`}
-        subtitle={`${invoice.supplier_name} → ${invoice.buyer_name} • ${formatCurrency(
-          invoice.total_amount,
-          invoice.currency
-        )}`}
-        actions={
-          <>
-            <StatusBadge status={invoice.status} />
-            <Button variant="outline" size="sm" onClick={openEditModal}>
-              <Edit3 className="h-3.5 w-3.5" /> Edit
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-3.5 w-3.5" /> Upload
-            </Button>
-            <Button size="sm" onClick={() => validateMut.mutate()} disabled={validateMut.isPending}>
-              <Play className="h-3.5 w-3.5" />
-              {validateMut.isPending ? "Validating..." : "Run Validation"}
-            </Button>
-          </>
-        }
-      />
-
-      {/* Visual Lifecycle Stepper */}
-      <Card className="mb-5 p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-            {LIFECYCLE_STAGES.map((st, idx) => {
-              const active = invoice.status === st;
-              const currentIdx = LIFECYCLE_STAGES.indexOf(invoice.status);
-              const completed = currentIdx > idx;
-              return (
-                <span
-                  key={st}
-                  className={`rounded-lg px-2.5 py-1 ${
-                    active
-                      ? "bg-[#315EF5] text-white"
-                      : completed
-                        ? "bg-teal-50 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
-                        : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                  }`}
-                >
-                  {st.replace(/_/g, " ")}
-                </span>
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                downloadProtectedFile(
-                  `/api/v1/invoices/${invoice.id}/report?format=pdf`,
-                  `firstpass-evidence-${invoice.invoice_number}.pdf`
-                )
-              }
-            >
-              <Download className="h-3.5 w-3.5" /> Evidence PDF
-            </Button>
-            {invoice.status === "READY_FOR_SUBMISSION" && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => certMut.mutate()}>
-                  <Award className="h-3.5 w-3.5 text-teal-600" /> Certify Readiness
-                </Button>
-                <Button size="sm" onClick={() => statusMut.mutate("mark-submitted")}>
-                  <Send className="h-3.5 w-3.5" /> Mark Submitted
-                </Button>
-              </>
-            )}
-            {invoice.status === "SUBMITTED" && (
-              <Button size="sm" onClick={() => statusMut.mutate("mark-acknowledged")}>
-                Record Acknowledged
-              </Button>
-            )}
-            {invoice.status === "ACKNOWLEDGED" && (
-              <Button size="sm" onClick={() => statusMut.mutate("mark-paid")}>
-                Record Paid
-              </Button>
-            )}
+      {/* Top Bar */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/invoices"
+            className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-white dark:border-[#24344D] dark:text-[#9DAEC3]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </Link>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="font-mono text-xl font-bold text-[#101828] dark:text-[#F4F7FC]">
+                {invoice.invoice_number}
+              </h1>
+              <StatusBadge status={invoice.status} />
+            </div>
+            <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
+              {invoice.supplier_name} &rarr; {invoice.buyer_name} • PO:{" "}
+              {invoice.po_number || invoice.po_reference_text || "None"}
+            </p>
           </div>
         </div>
-      </Card>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" onClick={openEditModal}>
+            <Edit3 className="h-3.5 w-3.5" /> Edit Fields
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
+            <Upload className="h-3.5 w-3.5" /> Upload PDF
+          </Button>
+          <Button
+            size="sm"
+            className="bg-[#3578F6] hover:bg-[#4D8CFF]"
+            onClick={() => validateMut.mutate()}
+            disabled={validateMut.isPending}
+          >
+            <Play className="h-3.5 w-3.5" /> Run Validation
+          </Button>
+        </div>
+      </div>
 
       {banner && (
         <div
-          className={`mb-5 flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+          className={`mb-4 flex items-center justify-between rounded-xl border px-4 py-2.5 text-xs ${
             banner.type === "ok"
-              ? "border-teal-200 bg-teal-50 text-teal-900 dark:border-teal-900 dark:bg-teal-950/50 dark:text-teal-200"
-              : "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+              ? "border-teal-500/40 bg-teal-500/10 text-teal-800 dark:text-teal-200"
+              : "border-rose-500/40 bg-rose-500/10 text-rose-800 dark:text-rose-200"
           }`}
         >
           <span>{banner.text}</span>
-          <button onClick={() => setBanner(null)} className="text-xs font-semibold opacity-70">
+          <button onClick={() => setBanner(null)} className="font-semibold">
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Split-Screen Investigation Workspace */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left Panel: Embedded Document Viewer */}
-        <Card className="flex flex-col overflow-hidden lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              Document Previewer
-            </span>
-            {invoice.documents.length > 0 && (
-              <Select
-                className="w-48 py-1 text-xs"
-                value={selectedDocId}
-                onChange={(e) => setSelectedDocId(e.target.value)}
-              >
-                {invoice.documents.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.document_type}: {d.file_name}
-                  </option>
-                ))}
-              </Select>
-            )}
+      {/* SPLIT-SCREEN DOCUMENT INSPECTION + NODE PIPELINE (Ref Images 2 & 3) */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* LEFT: Clean White Document Canvas (Ref Image 2) */}
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#24344D] lg:col-span-6">
+          <div className="flex items-center justify-between border-b border-slate-200 bg-[#101A2B] px-4 py-2.5 text-xs text-white">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[11px] text-slate-300">
+                {invoice.documents.length > 0 ? `1 / ${invoice.documents.length}` : "0 / 0"}
+              </span>
+              {invoice.documents.length > 0 && (
+                <select
+                  value={selectedDocId}
+                  onChange={(e) => setSelectedDocId(e.target.value)}
+                  className="rounded bg-[#1C2B42] px-2 py-1 text-xs text-white focus:outline-none"
+                >
+                  {invoice.documents.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.document_type}: {d.file_name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setZoom((z) => Math.max(75, z - 25))} className="p-1 hover:text-[#39D6E8]">
+                <ZoomOut className="h-3.5 w-3.5" />
+              </button>
+              <span className="font-mono text-[11px]">{zoom}%</span>
+              <button onClick={() => setZoom((z) => Math.min(150, z + 25))} className="p-1 hover:text-[#39D6E8]">
+                <ZoomIn className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
-          <div className="flex min-h-[460px] flex-1 flex-col items-center justify-center bg-slate-100/70 p-3 dark:bg-slate-950">
+
+          <div className="flex min-h-[540px] flex-1 items-center justify-center overflow-auto bg-white p-4">
             {!selectedDoc || !previewUrl ? (
-              <div className="text-center">
-                <FileText className="mx-auto h-10 w-10 text-slate-400" />
-                <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  No document attached yet
-                </p>
-                <p className="mt-1 text-xs text-slate-500">
-                  Upload an invoice PDF or delivery proof to inspect it side-by-side.
+              <div className="text-center text-slate-600">
+                <FileText className="mx-auto h-10 w-10 text-slate-300" />
+                <p className="mt-2 text-sm font-semibold">No document uploaded yet</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Upload the invoice PDF or delivery proof to view it here.
                 </p>
                 <Button size="sm" className="mt-4" onClick={() => setUploadOpen(true)}>
-                  <Upload className="h-3.5 w-3.5" /> Upload Document
+                  <Upload className="h-3.5 w-3.5" /> Attach Document
                 </Button>
               </div>
             ) : selectedDoc.mime_type.startsWith("image/") ? (
+              // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={previewUrl}
                 alt={selectedDoc.file_name}
-                className="max-h-[520px] rounded-lg object-contain shadow"
+                style={{ transform: `scale(${zoom / 100})` }}
+                className="max-h-[520px] rounded object-contain"
               />
             ) : (
               <iframe
                 src={previewUrl}
                 title={selectedDoc.file_name}
-                className="h-[520px] w-full rounded-lg border border-slate-200 bg-white dark:border-slate-800"
+                style={{ transform: `scale(${zoom / 100})`, transformOrigin: "top center" }}
+                className="h-[520px] w-full rounded border border-slate-200 bg-white"
               />
             )}
           </div>
-        </Card>
+        </div>
 
-        {/* Right Panel: 6 Investigation Tabs */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900">
-            {(
-              [
-                ["validation", "Validation"],
-                ["po_match", "PO Match"],
-                ["overview", "Overview"],
-                ["documents", `Documents (${invoice.documents.length})`],
-                ["certificate", "Certificate"],
-                ["activity", "Activity"],
-              ] as [DetailTab, string][]
-            ).map(([k, label]) => (
+        {/* RIGHT: Structured Field Verification + Interactive React Flow Pipeline */}
+        <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-[#24344D] dark:bg-[#152238] lg:col-span-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 dark:border-[#24344D]">
+            <div className="flex gap-1 rounded-lg bg-slate-100 p-1 text-xs font-semibold dark:bg-[#0B1220]">
               <button
-                key={k}
-                onClick={() => setTab(k)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
-                  tab === k
-                    ? "bg-[#315EF5] text-white shadow-sm"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                onClick={() => setRightMode("fields")}
+                className={`rounded-md px-3 py-1 transition-all ${
+                  rightMode === "fields"
+                    ? "bg-white text-slate-900 shadow-sm dark:bg-[#1C2B42] dark:text-white"
+                    : "text-slate-500"
                 }`}
               >
-                {label}
+                Verified Fields
               </button>
-            ))}
+              <button
+                onClick={() => setRightMode("po_match")}
+                className={`rounded-md px-3 py-1 transition-all ${
+                  rightMode === "po_match"
+                    ? "bg-white text-slate-900 shadow-sm dark:bg-[#1C2B42] dark:text-white"
+                    : "text-slate-500"
+                }`}
+              >
+                PO Match
+              </button>
+              <button
+                onClick={() => setRightMode("pipeline")}
+                className={`inline-flex items-center gap-1 rounded-md px-3 py-1 transition-all ${
+                  rightMode === "pipeline"
+                    ? "bg-white text-slate-900 shadow-sm dark:bg-[#1C2B42] dark:text-white"
+                    : "text-slate-500"
+                }`}
+              >
+                <GitBranch className="h-3.5 w-3.5 text-[#39D6E8]" /> Pipeline Graph
+              </button>
+            </div>
+            {latestRun && (
+              <span className="rounded-full bg-[#19B88A]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#19B88A]">
+                {latestRun.passed_checks}/{latestRun.total_checks} verified
+              </span>
+            )}
           </div>
 
-          {tab === "validation" && (
-            <Card className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                    Deterministic Validation Findings
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {latestRun
-                      ? `Run #${latestRun.run_number} • ${latestRun.passed_checks}/${latestRun.total_checks} checks passed`
-                      : "Not validated yet"}
-                  </p>
-                </div>
-                {latestRun && <StatusBadge status={latestRun.overall_status} />}
-              </div>
-
-              {compare?.has_comparison && (
-                <div className="flex items-center gap-2 border-b border-slate-200 bg-blue-50/70 px-5 py-2.5 text-xs text-blue-900 dark:border-slate-800 dark:bg-blue-950/40 dark:text-blue-200">
-                  <GitCompare className="h-4 w-4 shrink-0" />
-                  <span>
-                    Run #{compare.previous_run_number} ({compare.previous_status}) → Run #
-                    {compare.latest_run_number} ({compare.latest_status}):{" "}
-                    <strong>{compare.resolved_since_previous?.length || 0} resolved</strong>,{" "}
-                    <strong>{compare.new_findings?.length || 0} new</strong>.
-                  </span>
-                </div>
-              )}
-
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                {!latestRun ? (
-                  <div className="p-8 text-center text-xs text-slate-500">
-                    Click &ldquo;Run Validation&rdquo; to evaluate all 11 deterministic rules.
-                  </div>
-                ) : activeFindings.length === 0 ? (
-                  <div className="flex items-center gap-3 bg-teal-50/70 p-6 text-sm text-teal-900 dark:bg-teal-950/40 dark:text-teal-200">
-                    <CheckCircle2 className="h-5 w-5 text-teal-600" />
-                    <span>All buyer validation checks passed. Zero active blockers.</span>
-                  </div>
+          <div className="flex-1 overflow-y-auto p-5">
+            {rightMode === "pipeline" ? (
+              <ValidationPipelineFlow
+                invoiceNumber={invoice.invoice_number}
+                latestRun={latestRun}
+                findings={activeFindings}
+              />
+            ) : rightMode === "po_match" ? (
+              <div className="space-y-2.5 text-xs">
+                {!po ? (
+                  <p className="py-8 text-center text-slate-500">No PO linked.</p>
                 ) : (
-                  activeFindings.map((f) => (
-                    <div key={f.id} className="p-4">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-start gap-2">
-                          {f.severity === "ERROR" ? (
-                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-                          ) : (
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                          )}
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                                {f.title}
-                              </span>
-                              <StatusBadge status={f.severity} />
-                              <StatusBadge status={f.status} />
-                            </div>
-                            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                              {f.description}
-                            </p>
-                            {(f.expected_value || f.actual_value) && (
-                              <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                                <span className="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
-                                  Expected: <strong>{f.expected_value}</strong>
-                                </span>
-                                <span className="rounded bg-red-50 px-2 py-0.5 text-red-800 dark:bg-red-950/60 dark:text-red-300">
-                                  Actual: <strong>{f.actual_value}</strong>
-                                </span>
-                              </div>
-                            )}
-                          </div>
+                  poComparisonRows.map((r, i) => (
+                    <div
+                      key={i}
+                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-[#24344D] dark:bg-[#101A2B]"
+                    >
+                      <div>
+                        <p className="font-semibold">{r.label}</p>
+                        <p className="font-mono text-[11px] text-slate-500">
+                          PO: {r.poVal} | Invoice: {r.invVal}
+                        </p>
+                      </div>
+                      <StatusBadge status={r.match ? "PASSED" : "FAILED"} />
+                    </div>
+                  ))
+                )}
+              </div>
+            ) : (
+              <div className="space-y-5 text-xs">
+                {/* Structured Header Fields */}
+                <div className="divide-y divide-slate-100 dark:divide-[#24344D]">
+                  {[
+                    ["Invoice Number", invoice.invoice_number],
+                    ["Invoice Date", formatDate(invoice.invoice_date)],
+                    ["Due Date", formatDate(invoice.due_date)],
+                    ["Supplier", invoice.supplier_name],
+                    ["Supplier GSTIN", invoice.supplier_gstin || "Not supplied"],
+                    ["Buyer", invoice.buyer_name || "—"],
+                    ["PO Reference", invoice.po_number || invoice.po_reference_text || "None"],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex items-center justify-between py-2">
+                      <span className="text-[#667085] dark:text-[#9DAEC3]">{k}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-[#101828] dark:text-[#F4F7FC]">
+                          {v}
+                        </span>
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#19B88A]" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Line Items */}
+                <div>
+                  <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Line Items ({invoice.lines.length})
+                  </p>
+                  <div className="space-y-2">
+                    {invoice.lines.map((l) => (
+                      <div
+                        key={l.id}
+                        className="flex items-center justify-between rounded-xl border border-slate-200 p-2.5 dark:border-[#24344D] dark:bg-[#101A2B]"
+                      >
+                        <div>
+                          <p className="font-semibold text-[#101828] dark:text-[#F4F7FC]">
+                            {l.description}
+                          </p>
+                          <p className="font-mono text-[10px] text-slate-500">
+                            {l.item_code || "-"} • {Number(l.quantity)} &times;{" "}
+                            {formatCurrency(l.unit_price, invoice.currency)}
+                          </p>
                         </div>
+                        <span className="font-mono font-bold">
+                          {formatCurrency(l.line_total, invoice.currency)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Totals */}
+                <div className="rounded-xl bg-[#F5F7FB] p-3 dark:bg-[#101A2B]">
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-500">Subtotal</span>
+                    <span className="font-mono font-semibold">
+                      {formatCurrency(invoice.subtotal, invoice.currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-500">Tax</span>
+                    <span className="font-mono font-semibold">
+                      {formatCurrency(invoice.tax_amount, invoice.currency)}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex justify-between border-t border-slate-200 pt-2 text-sm font-bold dark:border-[#24344D]">
+                    <span>Total Payable</span>
+                    <span className="font-mono">
+                      {formatCurrency(invoice.total_amount, invoice.currency)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Findings / Discrepancies */}
+                {activeFindings.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#F16A73]">
+                      Active Discrepancies ({activeFindings.length})
+                    </p>
+                    {activeFindings.map((f) => (
+                      <div
+                        key={f.id}
+                        className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-1.5 font-semibold">
+                            {f.severity === "ERROR" ? (
+                              <AlertCircle className="h-3.5 w-3.5 text-[#F16A73]" />
+                            ) : (
+                              <AlertTriangle className="h-3.5 w-3.5 text-[#F3B44B]" />
+                            )}
+                            <span>{f.title}</span>
+                          </div>
+                          <StatusBadge status={f.status} />
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-[#9DAEC3]">
+                          Exp: {f.expected_value || "-"} | Act: {f.actual_value || "-"}
+                        </p>
                         {f.status === "OPEN" && (
-                          <div className="flex gap-1">
+                          <div className="mt-2 flex justify-end gap-1.5">
                             <Button
                               size="sm"
                               variant="outline"
@@ -636,205 +578,60 @@ export default function InvoiceDetailWorkspacePage() {
                           </div>
                         )}
                       </div>
-                    </div>
-                  ))
+                    ))}
+                  </div>
                 )}
               </div>
-            </Card>
-          )}
+            )}
+          </div>
 
-          {tab === "po_match" && (
-            <Card className="overflow-hidden">
-              <div className="border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Purchase Order Comparison {po ? `(${po.po_number})` : ""}
-                </h2>
-              </div>
-              {!po ? (
-                <div className="p-6 text-xs text-slate-500">No PO linked to this invoice.</div>
-              ) : (
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
-                    <tr>
-                      <th className="px-4 py-2.5">Field</th>
-                      <th className="px-4 py-2.5 text-right">PO</th>
-                      <th className="px-4 py-2.5 text-right">Invoice</th>
-                      <th className="px-4 py-2.5 text-right">Result</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {poComparisonRows.map((row, idx) => (
-                      <tr key={idx}>
-                        <td className="px-4 py-2.5 font-medium">{row.label}</td>
-                        <td className="px-4 py-2.5 text-right text-slate-500">{row.poVal}</td>
-                        <td className="px-4 py-2.5 text-right font-semibold">{row.invVal}</td>
-                        <td className="px-4 py-2.5 text-right">
-                          <StatusBadge status={row.match ? "PASSED" : "FAILED"} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+          {/* Bottom Source-Grounded Verification Bar (Ref Image 2) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3 text-xs dark:border-[#24344D] dark:bg-[#101A2B]">
+            <span className="text-[#667085] dark:text-[#9DAEC3]">
+              {certData?.certificate
+                ? `Certified: ${certData.certificate.certificate_code}`
+                : "Deterministic verification ready"}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  downloadProtectedFile(
+                    `/api/v1/invoices/${invoice.id}/report?format=pdf`,
+                    `firstpass-evidence-${invoice.invoice_number}.pdf`
+                  )
+                }
+              >
+                <Download className="h-3.5 w-3.5" /> Export PDF
+              </Button>
+              {invoice.status === "READY_FOR_SUBMISSION" && (
+                <>
+                  <Button size="sm" variant="outline" onClick={() => certMut.mutate()}>
+                    <Award className="h-3.5 w-3.5 text-[#24C7A4]" /> Certify
+                  </Button>
+                  <Button size="sm" className="bg-[#3578F6]" onClick={() => statusMut.mutate("mark-submitted")}>
+                    <Send className="h-3.5 w-3.5" /> Mark Submitted
+                  </Button>
+                </>
               )}
-            </Card>
-          )}
-
-          {tab === "overview" && (
-            <Card className="p-5 space-y-4">
-              <div className="grid gap-3 text-xs sm:grid-cols-3">
-                <div>
-                  <p className="text-slate-500">Invoice Date</p>
-                  <p className="font-semibold">{formatDate(invoice.invoice_date)}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500">Due Date</p>
-                  <p className="font-semibold">{formatDate(invoice.due_date)}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500">Supplier GSTIN</p>
-                  <p className="font-mono font-semibold">{invoice.supplier_gstin || "Not provided"}</p>
-                </div>
-              </div>
-              <div className="overflow-x-auto border-t border-slate-200 pt-3 dark:border-slate-800">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="text-slate-500">
-                      <th className="py-2">SKU</th>
-                      <th className="py-2">Description</th>
-                      <th className="py-2 text-right">Qty</th>
-                      <th className="py-2 text-right">Unit Price</th>
-                      <th className="py-2 text-right">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {invoice.lines.map((l) => (
-                      <tr key={l.id}>
-                        <td className="py-2 font-mono">{l.item_code || "-"}</td>
-                        <td className="py-2">{l.description}</td>
-                        <td className="py-2 text-right">{Number(l.quantity)}</td>
-                        <td className="py-2 text-right">{formatCurrency(l.unit_price, invoice.currency)}</td>
-                        <td className="py-2 text-right font-semibold">
-                          {formatCurrency(l.line_total, invoice.currency)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
-
-          {tab === "documents" && (
-            <Card className="p-5 space-y-4">
-              {checklist && checklist.required_documents.length > 0 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-semibold uppercase text-slate-500">
-                    Buyer Required Documents
-                  </p>
-                  {checklist.required_documents.map((req) => (
-                    <div
-                      key={req.document_type}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
-                    >
-                      <span>{req.document_type.replace(/_/g, " ")}</span>
-                      <StatusBadge status={req.uploaded ? "PASSED" : "FAILED"} />
-                    </div>
-                  ))}
-                </div>
+              {invoice.status === "SUBMITTED" && (
+                <Button size="sm" onClick={() => statusMut.mutate("mark-acknowledged")}>
+                  Record Acknowledged
+                </Button>
               )}
-              <div className="space-y-2">
-                {invoice.documents.map((doc) => (
-                  <div
-                    key={doc.id}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 text-xs dark:border-slate-800"
-                  >
-                    <button
-                      onClick={() => setSelectedDocId(doc.id)}
-                      className="text-left font-semibold text-[#315EF5] hover:underline"
-                    >
-                      {doc.file_name} ({doc.document_type} • {formatBytes(doc.file_size)})
-                    </button>
-                    <div className="flex items-center gap-2">
-                      {previewUrl && selectedDocId === doc.id && (
-                        <a href={previewUrl} target="_blank" rel="noreferrer">
-                          <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
-                        </a>
-                      )}
-                      <button
-                        onClick={() => deleteDocMut.mutate(doc.id)}
-                        className="text-slate-400 hover:text-red-600"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )}
-
-          {tab === "certificate" && (
-            <Card className="p-5">
-              {!certData?.certificate ? (
-                <div className="text-center py-6">
-                  <Award className="mx-auto h-8 w-8 text-slate-400" />
-                  <p className="mt-2 text-sm font-semibold text-slate-800 dark:text-white">
-                    No Readiness Certificate Issued Yet
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Certificates can be issued once all mandatory blocking checks pass.
-                  </p>
-                  {invoice.status === "READY_FOR_SUBMISSION" && (
-                    <Button size="sm" className="mt-4" onClick={() => certMut.mutate()}>
-                      Issue Readiness Certificate
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-5 text-xs dark:border-teal-900 dark:bg-teal-950/40">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-bold text-teal-800 dark:text-teal-300">
-                      {certData.certificate.certificate_code}
-                    </span>
-                    <StatusBadge status={certData.certificate.overall_readiness} />
-                  </div>
-                  <p className="mt-2 text-slate-700 dark:text-slate-300">
-                    Issued at {formatDateTime(certData.certificate.issued_at)} • Buyer Rule Version v
-                    {certData.certificate.rule_config_version}
-                  </p>
-                  <p className="mt-1 text-slate-600 dark:text-slate-400">
-                    Checks Passed: {certData.certificate.passed_checks} | Failed:{" "}
-                    {certData.certificate.failed_checks} | Warnings:{" "}
-                    {certData.certificate.warning_checks}
-                  </p>
-                </div>
+              {invoice.status === "ACKNOWLEDGED" && (
+                <Button size="sm" onClick={() => statusMut.mutate("mark-paid")}>
+                  Record Paid
+                </Button>
               )}
-            </Card>
-          )}
-
-          {tab === "activity" && (
-            <Card className="p-5 space-y-3">
-              {(activity || []).map((ev) => (
-                <div
-                  key={ev.id}
-                  className="border-l-2 border-slate-200 pl-3 text-xs dark:border-slate-700"
-                >
-                  <div className="flex justify-between text-[11px] text-slate-500">
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">
-                      {ev.actor_label || "System"}
-                    </span>
-                    <span>{formatDateTime(ev.created_at)}</span>
-                  </div>
-                  <p className="mt-0.5 text-slate-700 dark:text-slate-300">{ev.description}</p>
-                </div>
-              ))}
-            </Card>
-          )}
+            </div>
+          </div>
         </div>
       </div>
 
       {/* Edit Modal */}
-      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Invoice Case" maxWidth="max-w-3xl">
+      <Modal open={editOpen} onClose={() => setEditOpen(false)} title="Edit Invoice Fields" maxWidth="max-w-3xl">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -843,23 +640,18 @@ export default function InvoiceDetailWorkspacePage() {
           className="space-y-4"
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium">Invoice Number</label>
-              <Input
-                value={editHeader.invoice_number}
-                onChange={(e) => setEditHeader({ ...editHeader, invoice_number: e.target.value })}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium">Supplier GSTIN</label>
-              <Input
-                value={editHeader.supplier_gstin}
-                onChange={(e) => setEditHeader({ ...editHeader, supplier_gstin: e.target.value })}
-              />
-            </div>
+            <Input
+              value={editHeader.invoice_number}
+              onChange={(e) => setEditHeader({ ...editHeader, invoice_number: e.target.value })}
+            />
+            <Input
+              placeholder="Supplier GSTIN"
+              value={editHeader.supplier_gstin}
+              onChange={(e) => setEditHeader({ ...editHeader, supplier_gstin: e.target.value })}
+            />
           </div>
           {editLines.map((line, idx) => (
-            <div key={idx} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-800 sm:grid-cols-12">
+            <div key={idx} className="grid gap-2 rounded-lg border p-2.5 dark:border-[#24344D] sm:grid-cols-12">
               <div className="sm:col-span-2">
                 <Input
                   value={line.item_code}
@@ -916,9 +708,7 @@ export default function InvoiceDetailWorkspacePage() {
             <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={editMut.isPending}>
-              Save Changes
-            </Button>
+            <Button type="submit">Save Changes</Button>
           </div>
         </form>
       </Modal>
@@ -938,7 +728,6 @@ export default function InvoiceDetailWorkspacePage() {
             <option value="PURCHASE_ORDER">Purchase Order</option>
             <option value="GOODS_RECEIPT">Goods Receipt Note</option>
             <option value="QUALITY_CERTIFICATE">Quality Certificate</option>
-            <option value="SIGNED_INVOICE">Signed Invoice</option>
           </Select>
           <input
             type="file"
@@ -951,14 +740,14 @@ export default function InvoiceDetailWorkspacePage() {
             <Button type="button" variant="outline" onClick={() => setUploadOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={!uploadFile || uploadMut.isPending}>
+            <Button type="submit" disabled={!uploadFile}>
               Upload
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Resolve/Waive Modal */}
+      {/* Finding Modal */}
       <Modal
         open={Boolean(findingModal)}
         onClose={() => setFindingModal(null)}
@@ -974,7 +763,7 @@ export default function InvoiceDetailWorkspacePage() {
           <Textarea
             required
             rows={3}
-            placeholder="Audit reason..."
+            placeholder="Mandatory audit justification..."
             value={resolutionReason}
             onChange={(e) => setResolutionReason(e.target.value)}
           />

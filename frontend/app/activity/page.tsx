@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Activity as ActivityIcon,
@@ -13,7 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, Input, PageHeader } from "@/components/ui/primitives";
+import { Input, PageHeader } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { ActivityEvent } from "@/types";
@@ -27,18 +27,30 @@ const ENTITY_PILLS = [
 ];
 
 function EventIcon({ action }: { action: string }) {
-  if (action.includes("VALIDATION")) return <CheckCircle2 className="h-4 w-4 text-teal-600" />;
-  if (action.includes("DOCUMENT")) return <Upload className="h-4 w-4 text-blue-600" />;
-  if (action.includes("MCP")) return <KeyRound className="h-4 w-4 text-indigo-600" />;
+  if (action.includes("VALIDATION")) return <CheckCircle2 className="h-4 w-4 text-[#0DAA91]" />;
+  if (action.includes("DOCUMENT")) return <Upload className="h-4 w-4 text-[#3568F5]" />;
+  if (action.includes("MCP")) return <KeyRound className="h-4 w-4 text-[#5548E8]" />;
   if (action.includes("PO") || action.includes("GRN"))
-    return <ClipboardList className="h-4 w-4 text-amber-600" />;
-  if (action.includes("INVOICE")) return <FileCheck2 className="h-4 w-4 text-[#315EF5]" />;
+    return <ClipboardList className="h-4 w-4 text-[#EAA43B]" />;
+  if (action.includes("INVOICE")) return <FileCheck2 className="h-4 w-4 text-[#3568F5]" />;
   return <ActivityIcon className="h-4 w-4 text-slate-500" />;
 }
 
-export default function ActivityPage() {
+function dateBucket(iso: string): "Today" | "Yesterday" | "Earlier" {
+  const dt = new Date(iso);
+  const now = new Date();
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startYesterday = startToday - 86_400_000;
+  const t = dt.getTime();
+  if (t >= startToday) return "Today";
+  if (t >= startYesterday) return "Yesterday";
+  return "Earlier";
+}
+
+export default function ActivityTimelinePage() {
   const [entityType, setEntityType] = useState("");
   const [search, setSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ["activity-log", entityType],
@@ -49,21 +61,32 @@ export default function ActivityPage() {
     },
   });
 
-  const filtered = events.filter((ev) => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return (
-      ev.description.toLowerCase().includes(q) ||
-      ev.action.toLowerCase().includes(q) ||
-      (ev.actor_label || "").toLowerCase().includes(q)
-    );
-  });
+  const grouped = useMemo(() => {
+    const filtered = events.filter((ev) => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return (
+        ev.description.toLowerCase().includes(q) ||
+        ev.action.toLowerCase().includes(q) ||
+        (ev.actor_label || "").toLowerCase().includes(q)
+      );
+    });
+    const buckets: Record<"Today" | "Yesterday" | "Earlier", ActivityEvent[]> = {
+      Today: [],
+      Yesterday: [],
+      Earlier: [],
+    };
+    for (const ev of filtered) {
+      buckets[dateBucket(ev.created_at)].push(ev);
+    }
+    return buckets;
+  }, [events, search]);
 
   return (
     <AppShell>
       <PageHeader
-        title="Immutable Audit Timeline"
-        subtitle="Chronological, tamper-resistant record of every workspace action and Claude MCP invocation."
+        title="Audit & Activity Timeline"
+        subtitle="Immutable, chronologically grouped record of every workspace action and Claude MCP invocation."
       />
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -74,8 +97,8 @@ export default function ActivityPage() {
               onClick={() => setEntityType(p.key)}
               className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                 entityType === p.key
-                  ? "bg-[#315EF5] text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                  ? "bg-[#101629] text-white dark:bg-[#3568F5]"
+                  : "bg-white text-slate-600 shadow-sm hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300"
               }`}
             >
               {p.label}
@@ -85,7 +108,7 @@ export default function ActivityPage() {
         <div className="relative w-full sm:w-72">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <Input
-            className="pl-9"
+            className="bg-white pl-9 shadow-sm dark:bg-slate-900"
             placeholder="Filter by actor, action, invoice..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -94,42 +117,63 @@ export default function ActivityPage() {
       </div>
 
       {isLoading ? (
-        <Card className="p-8 text-center text-sm text-slate-500">Loading audit timeline...</Card>
-      ) : filtered.length === 0 ? (
-        <Card className="p-10 text-center text-sm text-slate-500">No audit events found.</Card>
+        <div className="h-48 animate-pulse rounded-2xl bg-slate-200/60 dark:bg-slate-800/40" />
       ) : (
-        <div className="relative ml-4 space-y-4 border-l-2 border-slate-200 pl-6 dark:border-slate-800">
-          {filtered.map((ev) => (
-            <div key={ev.id} className="relative">
-              <div className="absolute -left-[35px] top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                <EventIcon action={ev.action} />
-              </div>
-              <Card className="p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                      {ev.action}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      {ev.actor_label || "System"}
-                    </span>
-                    {ev.actor_label?.includes("MCP") && (
-                      <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                        <Cpu className="h-3 w-3" /> MCP
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-slate-500">{formatDateTime(ev.created_at)}</span>
+        <div className="space-y-8">
+          {(["Today", "Yesterday", "Earlier"] as const).map((bucket) => {
+            const list = grouped[bucket];
+            if (list.length === 0) return null;
+            return (
+              <div key={bucket}>
+                <h2 className="mb-3 text-xs font-bold uppercase tracking-widest text-slate-400">
+                  {bucket} ({list.length})
+                </h2>
+                <div className="relative ml-4 space-y-3 border-l-2 border-slate-200 pl-6 dark:border-slate-800">
+                  {list.map((ev) => {
+                    const expanded = expandedId === ev.id;
+                    return (
+                      <div key={ev.id} className="relative">
+                        <div className="absolute -left-[35px] top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                          <EventIcon action={ev.action} />
+                        </div>
+                        <div
+                          onClick={() => setExpandedId(expanded ? null : ev.id)}
+                          className="cursor-pointer rounded-xl bg-white p-4 shadow-sm transition-colors hover:bg-slate-50/80 dark:bg-slate-900 dark:hover:bg-slate-800/40"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                                {ev.action}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                                {ev.actor_label || "System"}
+                              </span>
+                              {ev.actor_label?.includes("MCP") && (
+                                <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                  <Cpu className="h-3 w-3" /> MCP
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-slate-500">
+                              {formatDateTime(ev.created_at)}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
+                            {ev.description}
+                          </p>
+                          {expanded && ev.metadata_json && (
+                            <pre className="mt-2.5 overflow-x-auto rounded-lg bg-[#101629] p-3 font-mono text-[11px] text-teal-300">
+                              {JSON.stringify(ev.metadata_json, null, 2)}
+                            </pre>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">{ev.description}</p>
-                {ev.metadata_json && Object.keys(ev.metadata_json).length > 0 && (
-                  <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-[11px] text-slate-600 dark:bg-slate-950 dark:text-slate-400">
-                    {JSON.stringify(ev.metadata_json)}
-                  </pre>
-                )}
-              </Card>
-            </div>
-          ))}
+              </div>
+            );
+          })}
         </div>
       )}
     </AppShell>
