@@ -36,22 +36,30 @@ function stageState(
 function nodeStyle(state: "PASSED" | "FAILED" | "WARNING" | "PENDING") {
   const border =
     state === "PASSED"
-      ? "#24C7A4"
+      ? "#10B981"
       : state === "FAILED"
         ? "#F16A73"
         : state === "WARNING"
-          ? "#F3B44B"
-          : "#39D6E8";
+          ? "#F97316"
+          : "#8B5CF6";
+  const glow =
+    state === "PASSED"
+      ? "rgba(16,185,129,0.45)"
+      : state === "FAILED"
+        ? "rgba(241,106,115,0.45)"
+        : state === "WARNING"
+          ? "rgba(249,115,22,0.45)"
+          : "rgba(139,92,246,0.45)";
   return {
-    background: "#152238",
+    background: "linear-gradient(135deg, #152238 0%, #1C2B42 100%)",
     color: "#F4F7FC",
     border: `1.5px solid ${border}`,
-    borderRadius: "12px",
-    padding: "10px 14px",
+    borderRadius: "14px",
+    padding: "11px 15px",
     fontSize: "12px",
     fontWeight: 600,
-    width: 220,
-    boxShadow: `0 0 18px -6px ${border}66`,
+    width: 228,
+    boxShadow: `0 10px 26px -8px ${glow}, inset 0 1px 0 rgba(255,255,255,0.08)`,
   };
 }
 
