@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { ValidationPipelineFlow } from "@/components/workflow/ValidationPipelineFlow";
+import { ThreePrismHero } from "@/components/ui/ThreePrismHero";
 import {
   Button,
   Input,
@@ -29,6 +30,7 @@ import {
   Select,
   StatusBadge,
   Textarea,
+  TiltCard3D,
 } from "@/components/ui/primitives";
 import { apiFetch, downloadProtectedFile } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -286,15 +288,18 @@ export default function InvoiceDocumentAndPipelineWorkspace() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={openEditModal}>
+          <div className="hidden h-9 w-10 overflow-hidden rounded-lg border border-slate-200/70 bg-slate-950 dark:border-[#24344D] sm:block">
+            <ThreePrismHero compact className="h-9 w-10" />
+          </div>
+          <Button variant="amber" size="sm" onClick={openEditModal}>
             <Edit3 className="h-3.5 w-3.5" /> Edit Fields
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setUploadOpen(true)}>
+          <Button variant="violet" size="sm" onClick={() => setUploadOpen(true)}>
             <Upload className="h-3.5 w-3.5" /> Upload PDF
           </Button>
           <Button
+            variant="spectrum"
             size="sm"
-            className="bg-[#3578F6] hover:bg-[#4D8CFF]"
             onClick={() => validateMut.mutate()}
             disabled={validateMut.isPending}
           >
@@ -507,7 +512,7 @@ export default function InvoiceDocumentAndPipelineWorkspace() {
                 </div>
 
                 {/* Totals */}
-                <div className="rounded-xl bg-[#F5F7FB] p-3 dark:bg-[#101A2B]">
+                <TiltCard3D accent="spectrum" className="bg-[#F5F7FB] p-3 dark:bg-[#101A2B]">
                   <div className="flex justify-between py-1">
                     <span className="text-slate-500">Subtotal</span>
                     <span className="font-mono font-semibold">
@@ -526,7 +531,7 @@ export default function InvoiceDocumentAndPipelineWorkspace() {
                       {formatCurrency(invoice.total_amount, invoice.currency)}
                     </span>
                   </div>
-                </div>
+                </TiltCard3D>
 
                 {/* Findings / Discrepancies */}
                 {activeFindings.length > 0 && (
@@ -595,7 +600,7 @@ export default function InvoiceDocumentAndPipelineWorkspace() {
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                variant="outline"
+                variant="violet"
                 onClick={() =>
                   downloadProtectedFile(
                     `/api/v1/invoices/${invoice.id}/report?format=pdf`,
@@ -607,21 +612,21 @@ export default function InvoiceDocumentAndPipelineWorkspace() {
               </Button>
               {invoice.status === "READY_FOR_SUBMISSION" && (
                 <>
-                  <Button size="sm" variant="outline" onClick={() => certMut.mutate()}>
-                    <Award className="h-3.5 w-3.5 text-[#24C7A4]" /> Certify
+                  <Button size="sm" variant="emerald" onClick={() => certMut.mutate()}>
+                    <Award className="h-3.5 w-3.5" /> Certify
                   </Button>
-                  <Button size="sm" className="bg-[#3578F6]" onClick={() => statusMut.mutate("mark-submitted")}>
+                  <Button size="sm" variant="spectrum" onClick={() => statusMut.mutate("mark-submitted")}>
                     <Send className="h-3.5 w-3.5" /> Mark Submitted
                   </Button>
                 </>
               )}
               {invoice.status === "SUBMITTED" && (
-                <Button size="sm" onClick={() => statusMut.mutate("mark-acknowledged")}>
+                <Button size="sm" variant="primary" onClick={() => statusMut.mutate("mark-acknowledged")}>
                   Record Acknowledged
                 </Button>
               )}
               {invoice.status === "ACKNOWLEDGED" && (
-                <Button size="sm" onClick={() => statusMut.mutate("mark-paid")}>
+                <Button size="sm" variant="emerald" onClick={() => statusMut.mutate("mark-paid")}>
                   Record Paid
                 </Button>
               )}
