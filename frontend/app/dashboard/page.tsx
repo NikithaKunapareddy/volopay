@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Clock,
   Cpu,
@@ -31,9 +32,9 @@ import {
   YAxis,
 } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, StatusBadge, TiltCard3D, TiltAccent } from "@/components/ui/primitives";
+import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
+import { Button, StatusBadge, TiltAccent, TiltCard3D } from "@/components/ui/primitives";
 import { ThreePrismHero } from "@/components/ui/ThreePrismHero";
-import { FinancialCanvasWave } from "@/components/ui/FinancialCanvasWave";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
@@ -48,24 +49,41 @@ interface AnalyticsData {
 }
 
 const DONUT_COLORS: Record<string, string> = {
-  READY_FOR_SUBMISSION: "#24C7A4",
+  READY_FOR_SUBMISSION: "#10B981",
   SUBMITTED: "#3578F6",
   ACKNOWLEDGED: "#39D6E8",
-  PAID: "#19B88A",
+  PAID: "#8B5CF6",
   BLOCKED: "#F16A73",
-  NEEDS_REVIEW: "#F3B44B",
+  NEEDS_REVIEW: "#F97316",
   DRAFT: "#64748B",
   DISPUTED: "#E11D48",
 };
+
+const PIPELINE_STAGES = [
+  { key: "DRAFT", label: "Draft", color: "#8B5CF6" },
+  { key: "BLOCKED", label: "Blocked", color: "#F16A73" },
+  { key: "NEEDS_REVIEW", label: "Review", color: "#F97316" },
+  { key: "READY_FOR_SUBMISSION", label: "Ready", color: "#10B981" },
+  { key: "SUBMITTED", label: "Submitted", color: "#3578F6" },
+  { key: "PAID", label: "Paid", color: "#39D6E8" },
+];
+
+function formatCompactInr(val: number): string {
+  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
+  if (val >= 1000) return `₹${Math.round(val / 1000)}K`;
+  return `₹${Math.round(val)}`;
+}
 
 export default function FinFlowDashboardPage() {
   const router = useRouter();
   const { theme } = useTheme();
   const isDark = theme === "dark";
+  const [trendRange, setTrendRange] = useState<"all" | "recent">("all");
+
   const panelCls =
-    "rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-[#24344D] dark:bg-[#152238]";
-  const gridColor = isDark ? "#20314D" : "#E5E7EB";
-  const tickColor = isDark ? "#9DAEC3" : "#667085";
+    "rounded-2xl border border-slate-200/85 bg-white p-5 shadow-sm transition-colors dark:border-[#24344D] dark:bg-[#152238]";
+  const gridColor = isDark ? "#20314D" : "#E2E8F0";
+  const tickColor = isDark ? "#9DAEC3" : "#475569";
 
   const { data: summary, isLoading, refetch } = useQuery({
     queryKey: ["dashboard-summary"],
@@ -87,11 +105,16 @@ export default function FinFlowDashboardPage() {
     ? Number(summary.value_by_status.find((s) => s.status === "READY_FOR_SUBMISSION")?.value || 0)
     : 0;
 
+  const trendSeries = useMemo(() => {
+    const raw = summary?.monthly_trend || [];
+    return trendRange === "recent" && raw.length > 3 ? raw.slice(-3) : raw;
+  }, [summary?.monthly_trend, trendRange]);
+
   const sparkTrend = (summary?.monthly_trend || []).map((m) => ({ name: m.month, v: m.value }));
 
   const kpis: {
     label: string;
-    value: string;
+    numValue: number;
     sub: string;
     color: string;
     accent: TiltAccent;
@@ -99,7 +122,7 @@ export default function FinFlowDashboardPage() {
   }[] = [
     {
       label: "Total Invoice Value",
-      value: formatCurrency(totalValue, "INR"),
+      numValue: totalValue,
       sub: `${summary?.total_invoices || 0} active cases`,
       color: "#3578F6",
       accent: "blue",
@@ -107,7 +130,7 @@ export default function FinFlowDashboardPage() {
     },
     {
       label: "Outstanding Receivables",
-      value: formatCurrency(summary?.outstanding_value || 0, "INR"),
+      numValue: Number(summary?.outstanding_value || 0),
       sub: `${analytics?.overdue_count || 0} overdue invoices`,
       color: "#8B5CF6",
       accent: "violet",
@@ -115,7 +138,7 @@ export default function FinFlowDashboardPage() {
     },
     {
       label: "Blocked Exposure",
-      value: formatCurrency(blockedVal, "INR"),
+      numValue: blockedVal,
       sub: `${summary?.blocked_invoices || 0} blocked cases`,
       color: "#F16A73",
       accent: "red",
@@ -123,7 +146,7 @@ export default function FinFlowDashboardPage() {
     },
     {
       label: "Ready for Submission",
-      value: formatCurrency(readyVal, "INR"),
+      numValue: readyVal,
       sub: `${summary?.ready_for_submission_invoices || 0} certified ready`,
       color: "#10B981",
       accent: "emerald",
@@ -131,28 +154,33 @@ export default function FinFlowDashboardPage() {
     },
   ];
 
+  const maxExCount = Math.max(
+    1,
+    ...(analytics?.exception_breakdown || []).map((e) => e.count)
+  );
+
   return (
     <AppShell>
-      {/* Header with 3D Telemetry Stage */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm dark:border-[#24344D] dark:bg-[#101A2B]/90">
+      {/* Top Executive Command Strip */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/85 bg-white p-4 shadow-sm dark:border-[#24344D] dark:bg-[#101A2B]">
         <div className="flex items-center gap-4">
-          <div className="hidden h-20 w-24 shrink-0 overflow-hidden rounded-xl border border-slate-200/70 bg-slate-950/90 dark:border-[#24344D] sm:block">
-            <ThreePrismHero compact className="h-20 w-24" />
+          <div className="hidden h-16 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200/80 bg-[#0B1220] dark:border-[#24344D] sm:block">
+            <ThreePrismHero compact className="h-16 w-20" />
           </div>
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-[#101828] dark:text-[#F4F7FC]">
-              Overview
+              Financial Operations Overview
             </h1>
             <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
-              Live invoice readiness, receivables exposure, and buyer compliance telemetry
+              Live invoice readiness, receivables exposure, and deterministic buyer telemetry
             </p>
             <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-semibold text-[#667085] dark:text-[#9DAEC3]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#3578F6]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#8B5CF6]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#F97316]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#F16A73]" />
-              <span className="ml-1">Multi-Buyer Deterministic Telemetry Active</span>
+              <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+              <span className="h-2 w-2 rounded-full bg-[#3578F6]" />
+              <span className="h-2 w-2 rounded-full bg-[#8B5CF6]" />
+              <span className="h-2 w-2 rounded-full bg-[#F97316]" />
+              <span className="h-2 w-2 rounded-full bg-[#F16A73]" />
+              <span className="ml-1">Real-Time Database Sync</span>
             </div>
           </div>
         </div>
@@ -173,16 +201,11 @@ export default function FinFlowDashboardPage() {
         </div>
       </div>
 
-      {/* Real-time HTML5 2D Canvas Signal Wave */}
-      <div className="mb-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white/80 px-3 py-1.5 shadow-sm dark:border-[#24344D] dark:bg-[#101A2B]">
-        <FinancialCanvasWave className="h-12 w-full" />
-      </div>
-
       {isLoading || !summary ? (
-        <div className="h-72 animate-pulse rounded-2xl bg-slate-200/40 dark:bg-[#152238]" />
+        <div className="h-80 animate-pulse rounded-2xl bg-slate-200/50 dark:bg-[#152238]" />
       ) : (
         <div className="space-y-5">
-          {/* TOP ROW: 4 3D-Tilt KPI Sparkline Panels (FinFlow Reference) */}
+          {/* 4 3D-Tilt KPI Panels with GSAP Animated Counters */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {kpis.map((kpi) => {
               const Icon = kpi.icon;
@@ -192,24 +215,33 @@ export default function FinFlowDashboardPage() {
                     <span className="text-xs font-medium text-[#667085] dark:text-[#9DAEC3]">
                       {kpi.label}
                     </span>
-                    <Icon className="h-4 w-4" style={{ color: kpi.color }} />
+                    <div
+                      className="flex h-7 w-7 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: `${kpi.color}1F` }}
+                    >
+                      <Icon className="h-4 w-4" style={{ color: kpi.color }} />
+                    </div>
                   </div>
                   <p className="tabular-nums mt-2 text-2xl font-bold tracking-tight text-[#101828] dark:text-[#F4F7FC]">
-                    {kpi.value}
+                    <AnimatedCounter
+                      value={kpi.numValue}
+                      formatter={(v) => formatCurrency(v, "INR")}
+                    />
                   </p>
                   <div className="mt-2 flex items-end justify-between gap-2">
-                    <span className="text-[11px] font-medium" style={{ color: kpi.color }}>
+                    <span className="text-[11px] font-semibold" style={{ color: kpi.color }}>
                       {kpi.sub}
                     </span>
-                    <div className="h-9 w-24">
+                    <div className="h-8 w-20">
                       <ResponsiveContainer width="100%" height="100%">
                         <LineChart data={sparkTrend.length ? sparkTrend : [{ name: "1", v: 0 }]}>
                           <Line
                             type="monotone"
                             dataKey="v"
                             stroke={kpi.color}
-                            strokeWidth={2}
+                            strokeWidth={2.2}
                             dot={false}
+                            isAnimationActive={false}
                           />
                         </LineChart>
                       </ResponsiveContainer>
@@ -220,49 +252,130 @@ export default function FinFlowDashboardPage() {
             })}
           </div>
 
-          {/* MIDDLE ROW: 65% Smooth Trend Chart + 35% Thick Segmented Donut */}
+          {/* Interactive 6-Stage Invoice Lifecycle Pipeline */}
+          <div className={panelCls}>
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#667085] dark:text-[#9DAEC3]">
+                Invoice Lifecycle Pipeline
+              </span>
+              <Link
+                href="/invoices"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#3578F6] hover:underline"
+              >
+                Open Full Workspace <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              {PIPELINE_STAGES.map((stage) => {
+                const countRow = summary.status_distribution.find((s) => s.status === stage.key);
+                const valRow = summary.value_by_status.find((s) => s.status === stage.key);
+                const count = countRow?.count || 0;
+                const val = Number(valRow?.value || 0);
+                return (
+                  <button
+                    key={stage.key}
+                    onClick={() => router.push(`/invoices?status=${stage.key}`)}
+                    className="group rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-[#24344D] dark:bg-[#101A2B]"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[#667085] dark:text-[#9DAEC3]">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: stage.color }}
+                        />
+                        {stage.label}
+                      </span>
+                      <span className="tabular-nums text-xs font-bold text-[#101828] dark:text-white">
+                        {count}
+                      </span>
+                    </div>
+                    <p
+                      className="tabular-nums mt-1.5 text-sm font-bold"
+                      style={{ color: stage.color }}
+                    >
+                      {formatCompactInr(val)}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* MIDDLE ROW: Clean 65% Smooth Area Trend + 35% Segmented Donut */}
           <div className="grid gap-5 lg:grid-cols-12">
             <div className={`${panelCls} lg:col-span-8`}>
-              <div className="mb-4 flex items-center justify-between">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-sm font-semibold text-[#101828] dark:text-[#F4F7FC]">
-                    Invoice Value &amp; Volume Trend
+                    Invoice Value Trend
                   </h2>
                   <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
-                    Monthly billed value trajectory (INR)
+                    Clean monthly trajectory (INR) — calibrated for Light &amp; Dark views
                   </p>
                 </div>
-                <span className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-[#24344D] dark:text-[#9DAEC3]">
-                  Live DB Series
-                </span>
+                <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold dark:border-[#24344D] dark:bg-[#0B1220]">
+                  <button
+                    onClick={() => setTrendRange("all")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      trendRange === "all"
+                        ? "bg-[#3578F6] text-white"
+                        : "text-slate-600 dark:text-[#9DAEC3]"
+                    }`}
+                  >
+                    All Months
+                  </button>
+                  <button
+                    onClick={() => setTrendRange("recent")}
+                    className={`rounded-md px-2.5 py-1 transition-colors ${
+                      trendRange === "recent"
+                        ? "bg-[#3578F6] text-white"
+                        : "text-slate-600 dark:text-[#9DAEC3]"
+                    }`}
+                  >
+                    Recent 3
+                  </button>
+                </div>
               </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={summary.monthly_trend}>
+                  <AreaChart data={trendSeries} margin={{ top: 10, right: 12, left: 0, bottom: 0 }}>
                     <defs>
-                      <linearGradient id="finFlowGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3578F6" stopOpacity={0.45} />
-                        <stop offset="95%" stopColor="#39D6E8" stopOpacity={0.0} />
+                      <linearGradient id="cleanAreaFill" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#3578F6" stopOpacity={isDark ? 0.42 : 0.28} />
+                        <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: tickColor }} />
-                    <YAxis tick={{ fontSize: 11, fill: tickColor }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis
+                      dataKey="month"
+                      tick={{ fontSize: 11, fill: tickColor }}
+                      axisLine={{ stroke: gridColor }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: tickColor }}
+                      tickFormatter={(v) => formatCompactInr(Number(v))}
+                      axisLine={false}
+                      tickLine={false}
+                    />
                     <Tooltip
                       contentStyle={{
                         backgroundColor: isDark ? "#101A2B" : "#FFFFFF",
-                        borderColor: isDark ? "#24344D" : "#E5E7EB",
+                        borderColor: isDark ? "#24344D" : "#E2E8F0",
+                        color: isDark ? "#F4F7FC" : "#101828",
                         borderRadius: "10px",
                         fontSize: "12px",
                       }}
-                      formatter={(v) => formatCurrency(Number(v), "INR")}
+                      formatter={(v) => [formatCurrency(Number(v), "INR"), "Billed Value"]}
                     />
                     <Area
                       type="monotone"
                       dataKey="value"
-                      stroke="#39D6E8"
-                      strokeWidth={2.5}
-                      fill="url(#finFlowGrad)"
+                      stroke={isDark ? "#39D6E8" : "#3578F6"}
+                      strokeWidth={3}
+                      animationDuration={400}
+                      activeDot={{ r: 5, fill: "#10B981", stroke: "#FFFFFF", strokeWidth: 2 }}
+                      fill="url(#cleanAreaFill)"
                     />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -272,10 +385,10 @@ export default function FinFlowDashboardPage() {
             <div className={`${panelCls} flex flex-col justify-between lg:col-span-4`}>
               <div>
                 <h2 className="text-sm font-semibold text-[#101828] dark:text-[#F4F7FC]">
-                  Status Distribution
+                  Readiness Distribution
                 </h2>
                 <p className="text-xs text-[#667085] dark:text-[#9DAEC3]">
-                  Click a slice to open filtered invoices
+                  Click a slice to filter workspace
                 </p>
               </div>
               <div className="h-52">
@@ -288,6 +401,7 @@ export default function FinFlowDashboardPage() {
                       innerRadius={52}
                       outerRadius={78}
                       paddingAngle={3}
+                      animationDuration={400}
                       onClick={(entry) => {
                         if (entry?.status) router.push(`/invoices?status=${entry.status}`);
                       }}
@@ -296,7 +410,15 @@ export default function FinFlowDashboardPage() {
                         <Cell key={e.status} fill={DONUT_COLORS[e.status] || "#3578F6"} />
                       ))}
                     </Pie>
-                    <Tooltip formatter={(val, name) => [val, formatStatusLabel(String(name))]} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#101A2B" : "#FFFFFF",
+                        borderColor: isDark ? "#24344D" : "#E2E8F0",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                      formatter={(val, name) => [val, formatStatusLabel(String(name))]}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -320,7 +442,7 @@ export default function FinFlowDashboardPage() {
             </div>
           </div>
 
-          {/* BOTTOM ROW: Monthly Volume Bars + Exception Breakdown + Priority Queue */}
+          {/* BOTTOM ROW: Monthly Spectrum Bars + Exception Progress Bars + Priority Queue */}
           <div className="grid gap-5 lg:grid-cols-12">
             <div className={`${panelCls} lg:col-span-4`}>
               <h2 className="mb-3 text-sm font-semibold text-[#101828] dark:text-[#F4F7FC]">
@@ -329,11 +451,25 @@ export default function FinFlowDashboardPage() {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={summary.monthly_trend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                    <XAxis dataKey="month" tick={{ fontSize: 10, fill: tickColor }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: tickColor }} />
-                    <Tooltip />
-                    <Bar dataKey="count" fill="#3578F6" radius={[4, 4, 0, 0]} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis dataKey="month" tick={{ fontSize: 10, fill: tickColor }} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: tickColor }} tickLine={false} axisLine={false} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#101A2B" : "#FFFFFF",
+                        borderColor: isDark ? "#24344D" : "#E2E8F0",
+                        borderRadius: "10px",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                      {summary.monthly_trend.map((_, idx) => (
+                        <Cell
+                          key={idx}
+                          fill={["#3578F6", "#8B5CF6", "#10B981", "#F97316", "#F16A73"][idx % 5]}
+                        />
+                      ))}
+                    </Bar>
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -341,47 +477,56 @@ export default function FinFlowDashboardPage() {
 
             <div className={`${panelCls} lg:col-span-4`}>
               <h2 className="mb-3 text-sm font-semibold text-[#101828] dark:text-[#F4F7FC]">
-                Discrepancy Categories
+                Discrepancy Breakdown
               </h2>
-              <div className="h-52">
-                {!analytics?.exception_breakdown?.length ? (
-                  <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                    Zero open exceptions
-                  </div>
-                ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.exception_breakdown} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
-                      <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: tickColor }} />
-                      <YAxis
-                        type="category"
-                        dataKey="category"
-                        width={110}
-                        tick={{ fontSize: 10, fill: tickColor }}
-                      />
-                      <Tooltip />
-                      <Bar dataKey="count" fill="#F16A73" radius={[0, 4, 4, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
-                )}
-              </div>
+              {!analytics?.exception_breakdown?.length ? (
+                <div className="flex h-48 items-center justify-center text-xs text-slate-400">
+                  Zero open exceptions
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {analytics.exception_breakdown.slice(0, 5).map((item, idx) => {
+                    const colors = ["#F16A73", "#F97316", "#8B5CF6", "#3578F6", "#10B981"];
+                    const col = colors[idx % colors.length];
+                    const wPct = Math.round((item.count / maxExCount) * 100);
+                    return (
+                      <div key={item.category}>
+                        <div className="mb-1 flex justify-between text-xs">
+                          <span className="font-medium text-[#101828] dark:text-[#F4F7FC]">
+                            {item.category.replace(/_/g, " ")}
+                          </span>
+                          <span className="tabular-nums font-bold" style={{ color: col }}>
+                            {item.count}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-[#0B1220]">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{ width: `${wPct}%`, backgroundColor: col }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className={`${panelCls} lg:col-span-4`}>
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#101828] dark:text-[#F4F7FC]">
-                  <AlertTriangle className="h-4 w-4 text-[#F3B44B]" /> Priority Queue
+                  <AlertTriangle className="h-4 w-4 text-[#F97316]" /> Priority Queue
                 </h2>
                 <Link href="/exceptions" className="text-xs font-semibold text-[#3578F6] hover:underline">
                   Control Room
                 </Link>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-[#24344D]">
-                {summary.attention_queue.slice(0, 5).map((q) => (
+              <div className="space-y-2">
+                {summary.attention_queue.slice(0, 4).map((q) => (
                   <Link
                     key={q.id}
                     href={`/invoices/${q.id}`}
-                    className="flex items-center justify-between py-2.5 text-xs hover:opacity-80"
+                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/60 px-3 py-2.5 text-xs transition-all hover:border-blue-400/50 dark:border-[#24344D] dark:bg-[#101A2B]"
                   >
                     <div className="min-w-0">
                       <span className="font-mono font-bold text-[#101828] dark:text-[#F4F7FC]">
@@ -392,7 +537,9 @@ export default function FinFlowDashboardPage() {
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="tabular-nums font-bold">{formatCurrency(q.total_amount, q.currency)}</p>
+                      <p className="tabular-nums font-bold text-[#101828] dark:text-white">
+                        {formatCurrency(q.total_amount, q.currency)}
+                      </p>
                       <StatusBadge status={q.status} />
                     </div>
                   </Link>

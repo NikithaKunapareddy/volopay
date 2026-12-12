@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Cpu, Save } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, Card, Input, PageHeader } from "@/components/ui/primitives";
+import { Button, Input, PageHeader, TiltCard3D } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { Workspace, WorkspaceMember } from "@/types";
@@ -64,7 +64,7 @@ export default function SettingsPage() {
         subtitle="Manage your supplier organization details, team roles, and Claude MCP connector."
         actions={
           <Link href="/settings/mcp">
-            <Button variant="outline">
+            <Button variant="violet" size="sm">
               <Cpu className="h-4 w-4" />
               Manage Claude MCP Keys
             </Button>
@@ -80,8 +80,10 @@ export default function SettingsPage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Supplier Organization Profile</h2>
+        <TiltCard3D accent="blue" className="p-5 shadow-sm">
+          <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">
+            Supplier Organization Profile
+          </h2>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -90,14 +92,18 @@ export default function SettingsPage() {
             className="space-y-3"
           >
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Workspace Name</label>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Workspace Name
+              </label>
               <Input
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Legal Entity Name</label>
+              <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                Legal Entity Name
+              </label>
               <Input
                 value={form.legal_name}
                 onChange={(e) => setForm({ ...form, legal_name: e.target.value })}
@@ -105,14 +111,18 @@ export default function SettingsPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Supplier GSTIN</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Supplier GSTIN
+                </label>
                 <Input
                   value={form.gstin}
                   onChange={(e) => setForm({ ...form, gstin: e.target.value })}
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-700">Default Currency</label>
+                <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                  Default Currency
+                </label>
                 <Input
                   value={form.default_currency}
                   onChange={(e) => setForm({ ...form, default_currency: e.target.value })}
@@ -120,34 +130,38 @@ export default function SettingsPage() {
               </div>
             </div>
             <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={updateMut.isPending}>
+              <Button variant="emerald" type="submit" disabled={updateMut.isPending}>
                 <Save className="h-4 w-4" />
                 Save Changes
               </Button>
             </div>
           </form>
-        </Card>
+        </TiltCard3D>
 
-        <Card className="overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">Workspace Members &amp; Roles</h2>
+        <TiltCard3D accent="violet" className="overflow-hidden shadow-sm">
+          <div className="border-b border-slate-200 px-5 py-4 dark:border-[#24344D]">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Workspace Members &amp; Roles
+            </h2>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-[#24344D]">
             {(members || []).map((m) => (
               <div key={m.id} className="flex items-center justify-between px-5 py-3.5 text-xs">
                 <div>
-                  <p className="font-semibold text-slate-900">{m.full_name || m.email || m.user_id}</p>
-                  <p className="text-slate-500">
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    {m.full_name || m.email || m.user_id}
+                  </p>
+                  <p className="text-slate-500 dark:text-[#9DAEC3]">
                     {m.email} • Joined {formatDateTime(m.created_at)}
                   </p>
                 </div>
-                <span className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">
+                <span className="rounded bg-violet-500/15 px-2.5 py-0.5 font-semibold text-violet-700 dark:text-violet-300">
                   {m.role}
                 </span>
               </div>
             ))}
           </div>
-        </Card>
+        </TiltCard3D>
       </div>
     </AppShell>
   );

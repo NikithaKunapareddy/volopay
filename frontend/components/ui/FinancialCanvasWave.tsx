@@ -1,30 +1,56 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { useTheme } from "@/lib/theme";
 
-interface WaveSpec {
+interface RibbonSpec {
   color: string;
-  alpha: number;
+  alphaDark: number;
+  alphaLight: number;
   amplitude: number;
   frequency: number;
   speed: number;
   phase: number;
 }
 
-const WAVES: WaveSpec[] = [
-  { color: "#3578F6", alpha: 0.72, amplitude: 16, frequency: 0.011, speed: 0.022, phase: 0 },
-  { color: "#10B981", alpha: 0.65, amplitude: 13, frequency: 0.015, speed: 0.018, phase: 1.2 },
-  { color: "#8B5CF6", alpha: 0.68, amplitude: 14, frequency: 0.013, speed: 0.026, phase: 2.5 },
-  { color: "#F97316", alpha: 0.56, amplitude: 10, frequency: 0.019, speed: 0.02, phase: 3.7 },
-  { color: "#F16A73", alpha: 0.52, amplitude: 9, frequency: 0.022, speed: 0.015, phase: 4.9 },
+const CLEAN_RIBBONS: RibbonSpec[] = [
+  {
+    color: "#3578F6",
+    alphaDark: 0.65,
+    alphaLight: 0.55,
+    amplitude: 11,
+    frequency: 0.0085,
+    speed: 0.014,
+    phase: 0,
+  },
+  {
+    color: "#10B981",
+    alphaDark: 0.52,
+    alphaLight: 0.45,
+    amplitude: 8,
+    frequency: 0.011,
+    speed: 0.011,
+    phase: 1.8,
+  },
+  {
+    color: "#8B5CF6",
+    alphaDark: 0.48,
+    alphaLight: 0.42,
+    amplitude: 9,
+    frequency: 0.0095,
+    speed: 0.016,
+    phase: 3.4,
+  },
 ];
 
 export function FinancialCanvasWave({
-  className = "h-16 w-full",
+  className = "h-12 w-full",
 }: {
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -64,36 +90,35 @@ export function FinancialCanvasWave({
     const draw = () => {
       const rect = canvas.getBoundingClientRect();
       const w = rect.width || 400;
-      const h = rect.height || 64;
+      const h = rect.height || 48;
       ctx.clearRect(0, 0, w, h);
 
-      WAVES.forEach((wave, idx) => {
+      CLEAN_RIBBONS.forEach((wave, idx) => {
         ctx.save();
         ctx.beginPath();
-        const midY = h * 0.54;
+        const midY = h * 0.52;
         for (let x = 0; x <= w; x += 6) {
-          const distFactor = pointerActive
-            ? 1 + 0.55 * Math.exp(-Math.pow((x / w - pointerX) * 4, 2))
+          const boost = pointerActive
+            ? 1 + 0.35 * Math.exp(-Math.pow((x / w - pointerX) * 4.5, 2))
             : 1;
           const y =
             midY +
-            Math.sin(x * wave.frequency + tick * wave.speed * 60 + wave.phase) *
+            Math.sin(x * wave.frequency + tick * wave.speed * 50 + wave.phase) *
               wave.amplitude *
-              distFactor *
-              Math.cos(x * 0.004 + idx);
+              boost;
           if (x === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
         ctx.strokeStyle = wave.color;
-        ctx.globalAlpha = wave.alpha;
-        ctx.lineWidth = idx < 2 ? 2.1 : 1.5;
+        ctx.globalAlpha = isDark ? wave.alphaDark : wave.alphaLight;
+        ctx.lineWidth = idx === 0 ? 2.2 : 1.6;
         ctx.shadowColor = wave.color;
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = isDark ? 8 : 3;
         ctx.stroke();
         ctx.restore();
       });
 
-      tick += 0.016;
+      tick += 0.015;
       if (!reducedMotion) {
         animId = requestAnimationFrame(draw);
       }
@@ -107,7 +132,7 @@ export function FinancialCanvasWave({
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerleave", onLeave);
     };
-  }, []);
+  }, [isDark]);
 
   return <canvas ref={canvasRef} className={className} aria-hidden="true" />;
 }

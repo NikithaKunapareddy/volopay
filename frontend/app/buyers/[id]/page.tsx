@@ -178,11 +178,11 @@ export default function BuyerDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Buyer Profile</h2>
+          <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Buyer Profile</h2>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-slate-600">Name</label>
+                <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">Name</label>
                 <Input
                   value={profileForm.name}
                   onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
@@ -246,7 +246,7 @@ export default function BuyerDetailPage() {
               />
             </div>
             <div className="flex justify-end pt-2">
-              <Button onClick={() => updateProfileMut.mutate()} disabled={updateProfileMut.isPending}>
+              <Button variant="violet" onClick={() => updateProfileMut.mutate()} disabled={updateProfileMut.isPending}>
                 <Save className="h-4 w-4" />
                 Save Profile
               </Button>
@@ -255,7 +255,7 @@ export default function BuyerDetailPage() {
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">
+          <h2 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">
             Invoice Validation Requirements
           </h2>
           <div className="space-y-3">
@@ -269,7 +269,7 @@ export default function BuyerDetailPage() {
                 ["requires_gstin", "Supplier GSTIN Mandatory"],
                 ["requires_valid_po_date", "Enforce PO Valid-Until Date"],
               ].map(([key, label]) => (
-                <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-slate-700">
+                <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-slate-700 dark:border-[#24344D] dark:text-slate-200">
                   <input
                     type="checkbox"
                     checked={Boolean(reqForm[key as keyof typeof reqForm])}
@@ -343,7 +343,7 @@ export default function BuyerDetailPage() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button onClick={() => updateReqMut.mutate()} disabled={updateReqMut.isPending}>
+              <Button variant="emerald" onClick={() => updateReqMut.mutate()} disabled={updateReqMut.isPending}>
                 <Save className="h-4 w-4" />
                 Save Requirements
               </Button>
@@ -354,10 +354,10 @@ export default function BuyerDetailPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card className="overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-semibold text-slate-900">Purchase Orders</h3>
+          <div className="border-b border-slate-200 px-5 py-3.5 dark:border-[#24344D]">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Purchase Orders</h3>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-[#24344D]">
             {!pos || pos.length === 0 ? (
               <div className="px-5 py-6 text-xs text-slate-500">No purchase orders for this buyer.</div>
             ) : (
@@ -365,14 +365,14 @@ export default function BuyerDetailPage() {
                 <Link
                   key={po.id}
                   href={`/purchase-orders/${po.id}`}
-                  className="flex items-center justify-between px-5 py-3 hover:bg-slate-50"
+                  className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 dark:hover:bg-[#101A2B]"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{po.po_number}</p>
-                    <p className="text-xs text-slate-500">Issued {formatDate(po.po_date)}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{po.po_number}</p>
+                    <p className="text-xs text-slate-500 dark:text-[#9DAEC3]">Issued {formatDate(po.po_date)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-medium text-slate-900">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">
                       {formatCurrency(po.total_amount, po.currency)}
                     </p>
                     <StatusBadge status={po.status} />
@@ -384,10 +384,10 @@ export default function BuyerDetailPage() {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3.5">
-            <h3 className="text-sm font-semibold text-slate-900">Invoice Cases</h3>
+          <div className="border-b border-slate-200 px-5 py-3.5 dark:border-[#24344D]">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Invoice Cases</h3>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-[#24344D]">
             {!invoices || invoices.length === 0 ? (
               <div className="px-5 py-6 text-xs text-slate-500">No invoices for this buyer yet.</div>
             ) : (
@@ -395,14 +395,14 @@ export default function BuyerDetailPage() {
                 <Link
                   key={inv.id}
                   href={`/invoices/${inv.id}`}
-                  className="flex items-center justify-between px-5 py-3 hover:bg-slate-50"
+                  className="flex items-center justify-between px-5 py-3 hover:bg-slate-50 dark:hover:bg-[#101A2B]"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{inv.invoice_number}</p>
-                    <p className="text-xs text-slate-500">{formatDate(inv.invoice_date)}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{inv.invoice_number}</p>
+                    <p className="text-xs text-slate-500 dark:text-[#9DAEC3]">{formatDate(inv.invoice_date)}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-sm font-medium text-slate-900">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">
                       {formatCurrency(inv.total_amount, inv.currency)}
                     </p>
                     <StatusBadge status={inv.status} />

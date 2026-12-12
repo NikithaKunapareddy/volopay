@@ -215,59 +215,87 @@ export default function McpSettingsPage() {
         </Card>
       </div>
 
-      {/* API Keys Table */}
+      {/* API Keys Cards & Registered Tools Grid (Zero Plain Tables) */}
       <Card className="mt-6 overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-          <KeyRound className="h-4 w-4 text-slate-500" />
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Workspace MCP API Keys
-          </h2>
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-[#24344D]">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-[#8B5CF6]" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Workspace MCP API Keys
+            </h2>
+          </div>
+          <span className="text-xs text-slate-500 dark:text-[#9DAEC3]">
+            {(keys || []).length} key(s) configured
+          </span>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
-              <tr>
-                <th className="px-4 py-3">Key Name</th>
-                <th className="px-4 py-3">Prefix</th>
-                <th className="px-4 py-3">Scopes</th>
-                <th className="px-4 py-3">Last Used</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {!keys || keys.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
-                    No MCP API keys created yet.
-                  </td>
-                </tr>
-              ) : (
-                keys.map((k) => (
-                  <tr key={k.id}>
-                    <td className="px-4 py-3 font-medium">{k.name}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{k.key_prefix}...</td>
-                    <td className="px-4 py-3 text-xs">{k.scopes}</td>
-                    <td className="px-4 py-3 text-xs text-slate-500">
-                      {formatDateTime(k.last_used_at)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={k.revoked_at ? "CANCELLED" : "ACTIVE"} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {!k.revoked_at && (
-                        <Button size="sm" variant="danger" onClick={() => revokeMut.mutate(k.id)}>
-                          <ShieldOff className="h-3.5 w-3.5" /> Revoke
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        {!keys || keys.length === 0 ? (
+          <div className="px-5 py-8 text-center text-xs text-slate-500">
+            No MCP API keys created yet.
+          </div>
+        ) : (
+          <div className="grid gap-3 p-5 md:grid-cols-2">
+            {keys.map((k) => (
+              <div
+                key={k.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-[#24344D] dark:bg-[#101A2B]"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900 dark:text-white">{k.name}</span>
+                    <StatusBadge status={k.revoked_at ? "CANCELLED" : "ACTIVE"} />
+                  </div>
+                  <p className="font-mono text-xs text-slate-500 dark:text-[#9DAEC3]">
+                    {k.key_prefix}... • Scopes: {k.scopes}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    Last used: {formatDateTime(k.last_used_at)}
+                  </p>
+                </div>
+                {!k.revoked_at && (
+                  <Button size="sm" variant="danger" onClick={() => revokeMut.mutate(k.id)}>
+                    <ShieldOff className="h-3.5 w-3.5" /> Revoke
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
+
+      {info?.tools && (
+        <Card className="mt-6 p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Registered MCP Streamable HTTP Tools ({info.tools.length})
+            </h2>
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+              Shared Service Layer
+            </span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {info.tools.map((t) => (
+              <button
+                key={t.name}
+                type="button"
+                onClick={() => setSelectedTool(t.name)}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-left transition-all hover:border-[#3578F6]/60 dark:border-[#24344D] dark:bg-[#101A2B]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-xs font-bold text-[#3578F6] dark:text-[#39D6E8]">
+                    {t.name}
+                  </span>
+                  <span className="rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
+                    {t.scope}
+                  </span>
+                </div>
+                <p className="mt-1 line-clamp-2 text-[11px] text-slate-500 dark:text-[#9DAEC3]">
+                  {t.description}
+                </p>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Generate MCP API Key">
         <form

@@ -1,6 +1,8 @@
 "use client";
 
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
+import gsap from "gsap";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -20,13 +22,29 @@ import { ThemeToggle } from "@/lib/theme";
 
 export default function LandingPage() {
   const { user } = useAuth();
+  const pillarsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = pillarsRef.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const ctx = gsap.context(() => {
+      gsap.from(".pillar-card", {
+        y: 18,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.12,
+        ease: "power2.out",
+      });
+    }, el);
+    return () => ctx.revert();
+  }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F7FB] text-slate-900 dark:bg-[#0B1220] dark:text-[#F4F7FC]">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-[#24344D] dark:bg-[#0B1220]/85">
+    <div className="min-h-screen bg-[#F5F7FB] text-[#101828] transition-colors duration-200 dark:bg-[#0B1220] dark:text-[#F4F7FC]">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-[#24344D] dark:bg-[#0B1220]/90">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="animate-spectrum flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#10B981] via-[#3578F6] to-[#8B5CF6] text-white shadow-md shadow-blue-600/30">
+            <div className="animate-spectrum flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#10B981] via-[#3578F6] via-[#8B5CF6] to-[#F97316] text-white shadow-md shadow-blue-600/30">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
@@ -51,27 +69,27 @@ export default function LandingPage() {
       </header>
 
       <main>
-        <section className="relative overflow-hidden border-b border-slate-200 px-6 py-16 dark:border-[#24344D] lg:py-20">
+        <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-white via-[#F5F7FB] to-[#EEF2FF]/60 px-6 py-16 dark:border-[#24344D] dark:from-[#0B1220] dark:via-[#0E172A] dark:to-[#101A2B] lg:py-20">
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12">
             <div className="text-center lg:col-span-7 lg:text-left">
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#F97316]" />
                 Supplier-owned invoice readiness across multiple corporate buyers
               </motion.div>
-              <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+              <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-[52px] lg:leading-[1.08]">
                 Get your invoices accepted{" "}
-                <span className="animate-spectrum bg-gradient-to-r from-[#10B981] via-[#3578F6] via-[#8B5CF6] to-[#F97316] bg-clip-text text-transparent">
+                <span className="animate-spectrum bg-gradient-to-r from-[#10B981] via-[#3578F6] via-[#8B5CF6] via-[#F97316] to-[#F16A73] bg-clip-text text-transparent">
                   right the first time.
                 </span>
               </h1>
               <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-[#9DAEC3] lg:mx-0">
-                FirstPass gives Indian MSME suppliers and B2B finance teams one 3D-instrumented
-                command center to enforce each buyer&apos;s PO, GRN, price, quantity, and
-                supporting-document rules before submission — zero hidden AI inside validation.
+                FirstPass gives Indian MSME suppliers and B2B finance teams one workspace to
+                enforce each buyer&apos;s PO, GRN, price, quantity, and supporting-document rules
+                before submission — zero hidden AI inside validation.
               </p>
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 lg:justify-start">
                 <Link href={user ? "/dashboard" : "/login"}>
@@ -96,12 +114,12 @@ export default function LandingPage() {
             <div className="lg:col-span-5">
               <TiltCard3D
                 accent="spectrum"
-                className="relative overflow-hidden p-4 shadow-2xl dark:bg-[#101A2B]"
+                className="relative overflow-hidden border-slate-200/90 bg-gradient-to-br from-white via-slate-50 to-indigo-50/70 p-4 shadow-xl dark:border-[#24344D] dark:bg-gradient-to-br dark:from-[#101A2B] dark:via-[#152238] dark:to-[#1C2B42]"
               >
                 <div className="mb-2 flex items-center justify-between text-[11px] font-semibold">
-                  <span className="flex items-center gap-1.5 text-[#39D6E8]">
+                  <span className="flex items-center gap-1.5 text-blue-700 dark:text-[#39D6E8]">
                     <span className="h-2 w-2 animate-pulse rounded-full bg-[#10B981]" />
-                    Interactive 3D Compliance Mesh
+                    3D Compliance Telemetry Mesh
                   </span>
                   <div className="flex gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-[#10B981]" />
@@ -111,59 +129,71 @@ export default function LandingPage() {
                     <span className="h-2 w-2 rounded-full bg-[#F16A73]" />
                   </div>
                 </div>
-                <ThreePrismHero className="h-64 w-full" />
-                <div className="mt-2 rounded-xl border border-slate-200/70 bg-slate-50/70 p-2 dark:border-[#24344D] dark:bg-[#0B1220]/80">
-                  <FinancialCanvasWave className="h-14 w-full" />
+                <div className="rounded-xl border border-slate-200/80 bg-[#0B1220] dark:border-[#24344D]">
+                  <ThreePrismHero className="h-60 w-full" />
+                </div>
+                <div className="mt-3 rounded-xl border border-slate-200/80 bg-white/90 px-3 py-2 dark:border-[#24344D] dark:bg-[#0B1220]/90">
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-slate-500 dark:text-[#9DAEC3]">
+                    <span>Smooth Readiness Signal</span>
+                    <span className="text-[#10B981]">Deterministic Engine Live</span>
+                  </div>
+                  <FinancialCanvasWave className="h-11 w-full" />
                 </div>
               </TiltCard3D>
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 py-16">
+        <section ref={pillarsRef} className="mx-auto max-w-6xl px-6 py-16">
           <div className="grid gap-6 md:grid-cols-3">
-            <TiltCard3D accent="blue" className="p-6">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-[#3578F6]">
-                <Layers className="h-5 w-5" />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                Buyer-Specific Checklists
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
-                Configure PO mandates, GRN matching, delivery proof, GSTIN rules, and price/quantity
-                tolerances independently for every corporate buyer.
-              </p>
-            </TiltCard3D>
+            <div className="pillar-card">
+              <TiltCard3D accent="blue" className="h-full p-6">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-[#3578F6]">
+                  <Layers className="h-5 w-5" />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
+                  Buyer-Specific Checklists
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
+                  Configure PO mandates, GRN matching, delivery proof, GSTIN rules, and
+                  price/quantity tolerances independently for every corporate buyer.
+                </p>
+              </TiltCard3D>
+            </div>
 
-            <TiltCard3D accent="emerald" className="p-6">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-[#10B981]">
-                <FileCheck2 className="h-5 w-5" />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                100% Deterministic Validation
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
-                Every check runs exact Decimal arithmetic, PO line matching, GRN accepted-quantity
-                verification, and duplicate detection in Python — zero AI inside FirstPass.
-              </p>
-            </TiltCard3D>
+            <div className="pillar-card">
+              <TiltCard3D accent="emerald" className="h-full p-6">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-[#10B981]">
+                  <FileCheck2 className="h-5 w-5" />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
+                  100% Deterministic Validation
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
+                  Every check runs exact Decimal arithmetic, PO line matching, GRN accepted-quantity
+                  verification, and duplicate detection in Python — zero AI inside FirstPass.
+                </p>
+              </TiltCard3D>
+            </div>
 
-            <TiltCard3D accent="violet" className="p-6">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/15 text-[#8B5CF6]">
-                <Cpu className="h-5 w-5" />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
-                Works Directly From Claude
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
-                Connect Claude via FirstPass&apos;s authenticated remote MCP Streamable HTTP server
-                to register invoices, run readiness checks, and inspect discrepancies.
-              </p>
-            </TiltCard3D>
+            <div className="pillar-card">
+              <TiltCard3D accent="violet" className="h-full p-6">
+                <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/15 text-[#8B5CF6]">
+                  <Cpu className="h-5 w-5" />
+                </div>
+                <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
+                  Works Directly From Claude
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
+                  Connect Claude via FirstPass&apos;s authenticated remote MCP Streamable HTTP server
+                  to register invoices, run readiness checks, and inspect discrepancies.
+                </p>
+              </TiltCard3D>
+            </div>
           </div>
         </section>
 
-        <section className="border-t border-slate-200 bg-white/60 px-6 py-14 dark:border-[#24344D] dark:bg-[#101A2B]/60">
+        <section className="border-t border-slate-200 bg-white/80 px-6 py-14 dark:border-[#24344D] dark:bg-[#101A2B]/70">
           <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-8 md:flex-row md:items-center">
             <div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -184,7 +214,10 @@ export default function LandingPage() {
                 </li>
               </ul>
             </div>
-            <TiltCard3D accent="orange" className="p-5 text-xs text-slate-600 dark:text-slate-300 md:max-w-xs">
+            <TiltCard3D
+              accent="orange"
+              className="p-5 text-xs text-slate-600 dark:text-slate-300 md:max-w-xs"
+            >
               <p className="font-semibold text-slate-900 dark:text-white">
                 Operational Scope Notice
               </p>
