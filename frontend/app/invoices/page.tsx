@@ -22,7 +22,15 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, Input, PageHeader, Select, StatusBadge } from "@/components/ui/primitives";
+import {
+  Button,
+  Input,
+  PageHeader,
+  Select,
+  StatusBadge,
+  TiltCard3D,
+  TiltAccent,
+} from "@/components/ui/primitives";
 import { apiFetch, downloadProtectedFile } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { BuyerProfile, InvoiceSummary } from "@/types";
@@ -37,12 +45,12 @@ const STATUS_PILLS = [
   { key: "PAID", label: "Paid" },
 ];
 
-const KANBAN_COLS = [
-  { key: "DRAFT", label: "Draft", dot: "bg-slate-400" },
-  { key: "BLOCKED", label: "Blocked", dot: "bg-[#E45B68]" },
-  { key: "READY_FOR_SUBMISSION", label: "Ready", dot: "bg-[#0DAA91]" },
-  { key: "SUBMITTED", label: "Submitted", dot: "bg-[#3568F5]" },
-  { key: "PAID", label: "Paid", dot: "bg-[#109C74]" },
+const KANBAN_COLS: { key: string; label: string; dot: string; accent: TiltAccent }[] = [
+  { key: "DRAFT", label: "Draft", dot: "bg-[#8B5CF6]", accent: "violet" },
+  { key: "BLOCKED", label: "Blocked", dot: "bg-[#F16A73]", accent: "red" },
+  { key: "READY_FOR_SUBMISSION", label: "Ready", dot: "bg-[#10B981]", accent: "emerald" },
+  { key: "SUBMITTED", label: "Submitted", dot: "bg-[#3578F6]", accent: "blue" },
+  { key: "PAID", label: "Paid", dot: "bg-[#F97316]", accent: "orange" },
 ];
 
 export default function InvoicesWorkspacePage() {
@@ -212,7 +220,7 @@ export default function InvoicesWorkspacePage() {
           <>
             {selectedList.length > 0 && (
               <Button
-                variant="outline"
+                variant="emerald"
                 size="sm"
                 onClick={() => bulkValidateMut.mutate(selectedList)}
               >
@@ -220,7 +228,7 @@ export default function InvoicesWorkspacePage() {
               </Button>
             )}
             <Link href="/invoices/new">
-              <Button size="sm" className="bg-gradient-to-r from-[#5548E8] to-[#3568F5]">
+              <Button variant="spectrum" size="sm">
                 <FilePlus2 className="h-3.5 w-3.5" /> Create Invoice Case
               </Button>
             </Link>
@@ -319,30 +327,30 @@ export default function InvoicesWorkspacePage() {
                 </div>
                 <div className="space-y-2.5">
                   {items.map((inv) => (
-                    <Link
-                      key={inv.id}
-                      href={`/invoices/${inv.id}`}
-                      className="block rounded-xl bg-white p-3.5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-[#101828] dark:text-white">
-                          {inv.invoice_number}
-                        </span>
-                        {inv.is_overdue && (
-                          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
-                            OVERDUE
+                    <TiltCard3D key={inv.id} accent={col.accent} className="p-3.5 shadow-sm">
+                      <Link href={`/invoices/${inv.id}`} className="block">
+                        <div className="flex items-center justify-between">
+                          <span className="font-mono text-xs font-bold text-[#101828] dark:text-white">
+                            {inv.invoice_number}
                           </span>
-                        )}
-                      </div>
-                      <p className="mt-1 truncate text-[11px] text-slate-500">{inv.buyer_name}</p>
-                      <p className="tabular-nums mt-2 text-sm font-bold text-[#101828] dark:text-white">
-                        {formatCurrency(inv.total_amount, inv.currency)}
-                      </p>
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-                        <span>{inv.po_number || "No PO"}</span>
-                        <span>Due {formatDate(inv.due_date)}</span>
-                      </div>
-                    </Link>
+                          {inv.is_overdue && (
+                            <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold text-rose-500">
+                              OVERDUE
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-[11px] text-slate-500 dark:text-[#9DAEC3]">
+                          {inv.buyer_name}
+                        </p>
+                        <p className="tabular-nums mt-2 text-sm font-bold text-[#101828] dark:text-white">
+                          {formatCurrency(inv.total_amount, inv.currency)}
+                        </p>
+                        <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+                          <span>{inv.po_number || "No PO"}</span>
+                          <span>Due {formatDate(inv.due_date)}</span>
+                        </div>
+                      </Link>
+                    </TiltCard3D>
                   ))}
                 </div>
               </div>
@@ -408,11 +416,10 @@ export default function InvoicesWorkspacePage() {
                     >
                       <Download className="h-3.5 w-3.5" />
                     </button>
-                    <Link
-                      href={`/invoices/${inv.id}`}
-                      className="rounded-lg bg-[#101629] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#3568F5] dark:bg-slate-800"
-                    >
-                      Investigate
+                    <Link href={`/invoices/${inv.id}`}>
+                      <Button variant="violet" size="sm">
+                        Investigate
+                      </Button>
                     </Link>
                   </div>
                 </div>
