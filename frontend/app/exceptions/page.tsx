@@ -17,6 +17,7 @@ import {
   Modal,
   StatusBadge,
   Textarea,
+  TiltCard3D,
 } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
@@ -340,20 +341,20 @@ export default function ExceptionsControlRoomPage() {
                   </p>
                 </div>
                 <Link href={`/invoices/${selected.invoice_id}`}>
-                  <Button size="sm">
+                  <Button variant="spectrum" size="sm">
                     Open Case <ArrowUpRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
               </div>
 
               {/* Expected vs Actual Comparison Visualizer */}
-              <div className="rounded-xl bg-[#F5F7FB] p-4 dark:bg-slate-950">
+              <TiltCard3D accent={selected.severity === "ERROR" ? "red" : "orange"} className="bg-[#F5F7FB] p-4 dark:bg-slate-950">
                 <p className="mb-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                   Variance &amp; Evidence Comparison
                 </p>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-teal-200/70 bg-white p-3 dark:border-teal-900/50 dark:bg-slate-900">
-                    <p className="text-[10px] font-semibold uppercase text-teal-700 dark:text-teal-400">
+                  <div className="rounded-lg border border-emerald-200/70 bg-white p-3 dark:border-emerald-900/50 dark:bg-slate-900">
+                    <p className="text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">
                       Expected / Rule
                     </p>
                     <p className="mt-1 font-mono text-sm font-bold text-[#101828] dark:text-white">
@@ -372,7 +373,7 @@ export default function ExceptionsControlRoomPage() {
                 <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   {selected.description}
                 </p>
-              </div>
+              </TiltCard3D>
 
               {/* Explainable Priority & Exposure */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 px-4 py-3 text-xs dark:border-slate-800">
@@ -415,7 +416,7 @@ export default function ExceptionsControlRoomPage() {
                   <div className="flex gap-2">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="emerald"
                       onClick={() => {
                         setReason("");
                         setActionErr(null);
@@ -426,7 +427,7 @@ export default function ExceptionsControlRoomPage() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="amber"
                       onClick={() => {
                         setReason("");
                         setActionErr(null);
