@@ -13,6 +13,7 @@ import {
   Select,
   StatusBadge,
   Textarea,
+  TiltCard3D,
 } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { BuyerProfile } from "@/types";
@@ -110,7 +111,7 @@ export default function BuyersDirectoryPage() {
         title="Buyer Relationship Workspace"
         subtitle="Select a corporate buyer to inspect compliance rules, tolerances, and documentation policies."
         actions={
-          <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Button variant="spectrum" size="sm" onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" /> Add Buyer
           </Button>
         }
@@ -201,38 +202,38 @@ export default function BuyersDirectoryPage() {
                   {selected.is_active && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="amber"
                       onClick={() => archiveMutation.mutate(selected.id)}
                     >
                       <Archive className="h-3.5 w-3.5" /> Archive
                     </Button>
                   )}
                   <Link href={`/buyers/${selected.id}`}>
-                    <Button size="sm">
+                    <Button variant="violet" size="sm">
                       Configure Rules <ArrowUpRight className="h-3.5 w-3.5" />
                     </Button>
                   </Link>
                 </div>
               </div>
 
-              <div className="grid gap-3 rounded-xl bg-[#F5F7FB] p-4 text-xs dark:bg-slate-950 sm:grid-cols-3">
+              <TiltCard3D accent="violet" className="grid gap-3 bg-[#F5F7FB] p-4 text-xs dark:bg-slate-950 sm:grid-cols-3">
                 <div>
                   <p className="text-slate-500">Payment Terms</p>
-                  <p className="mt-0.5 font-bold">Net {selected.payment_terms_days} Days</p>
+                  <p className="mt-0.5 font-bold text-[#10B981]">Net {selected.payment_terms_days} Days</p>
                 </div>
                 <div>
                   <p className="text-slate-500">Price Tolerance</p>
-                  <p className="mt-0.5 font-mono font-bold">
+                  <p className="mt-0.5 font-mono font-bold text-[#3578F6]">
                     {selected.requirements?.price_tolerance_percent || "0"}%
                   </p>
                 </div>
                 <div>
                   <p className="text-slate-500">Qty Tolerance</p>
-                  <p className="mt-0.5 font-mono font-bold">
+                  <p className="mt-0.5 font-mono font-bold text-[#F97316]">
                     {selected.requirements?.quantity_tolerance_percent || "0"}%
                   </p>
                 </div>
-              </div>
+              </TiltCard3D>
 
               <div>
                 <h3 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
