@@ -8,13 +8,20 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
-import { Button, Card, PageHeader, StatusBadge } from "@/components/ui/primitives";
+import {
+  Button,
+  Card,
+  PageHeader,
+  StatusBadge,
+  TiltCard3D,
+} from "@/components/ui/primitives";
 import { apiFetch, downloadProtectedFile } from "@/lib/api";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { useTheme } from "@/lib/theme";
@@ -63,10 +70,11 @@ export default function ReportsPage() {
         subtitle="Live buyer-wise performance, open discrepancies, validation history, and CSV/print exports."
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Button variant="violet" size="sm" onClick={() => window.print()}>
               <Printer className="h-4 w-4" /> Print View
             </Button>
             <Button
+              variant="spectrum"
               size="sm"
               onClick={() =>
                 downloadProtectedFile(`/api/v1/reports/${tab}?format=csv`, `firstpass-${tab}.csv`)
@@ -79,7 +87,7 @@ export default function ReportsPage() {
       />
 
       {/* Analytics Chart Band */}
-      <Card className="mb-6 p-5">
+      <TiltCard3D accent="spectrum" className="mb-6 p-5 shadow-sm">
         <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
           Buyer-wise Total Exposure (INR)
         </h2>
@@ -99,11 +107,18 @@ export default function ReportsPage() {
                 }}
                 formatter={(val) => formatCurrency(Number(val), "INR")}
               />
-              <Bar dataKey="value" fill="#315EF5" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                {buyerChartData.map((_, idx) => (
+                  <Cell
+                    key={idx}
+                    fill={["#3578F6", "#10B981", "#8B5CF6", "#F97316", "#F16A73"][idx % 5]}
+                  />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>
-      </Card>
+      </TiltCard3D>
 
       <div className="mb-4 flex flex-wrap gap-2">
         {(
