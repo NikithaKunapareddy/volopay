@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -11,6 +12,9 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { Button, TiltCard3D } from "@/components/ui/primitives";
+import { ThreePrismHero } from "@/components/ui/ThreePrismHero";
+import { FinancialCanvasWave } from "@/components/ui/FinancialCanvasWave";
 import { useAuth } from "@/lib/auth";
 import { ThemeToggle } from "@/lib/theme";
 
@@ -18,115 +22,148 @@ export default function LandingPage() {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+    <div className="min-h-screen bg-[#F5F7FB] text-slate-900 dark:bg-[#0B1220] dark:text-[#F4F7FC]">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-[#24344D] dark:bg-[#0B1220]/85">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-sm">
+            <div className="animate-spectrum flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#10B981] via-[#3578F6] to-[#8B5CF6] text-white shadow-md shadow-blue-600/30">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
               <span className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
                 FirstPass
               </span>
-              <span className="ml-2 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <span className="ml-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
                 B2B Finance Ops
               </span>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <Link
-              href={user ? "/dashboard" : "/login"}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 hover:bg-blue-700"
-            >
-              {user ? "Open Workspace" : "Sign In"}
-              <ArrowRight className="h-4 w-4" />
+            <Link href={user ? "/dashboard" : "/login"}>
+              <Button variant="spectrum" size="sm">
+                {user ? "Open Workspace" : "Sign In"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
             </Link>
           </div>
         </div>
       </header>
 
       <main>
-        <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-slate-50 via-white to-white px-6 py-20 dark:border-slate-800 dark:from-slate-900/60 dark:via-slate-950 dark:to-slate-950">
-          <div className="mx-auto max-w-5xl text-center">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Supplier-owned invoice readiness across multiple corporate buyers
+        <section className="relative overflow-hidden border-b border-slate-200 px-6 py-16 dark:border-[#24344D] lg:py-20">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-12">
+            <div className="text-center lg:col-span-7 lg:text-left">
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#F97316]" />
+                Supplier-owned invoice readiness across multiple corporate buyers
+              </motion.div>
+              <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+                Get your invoices accepted{" "}
+                <span className="animate-spectrum bg-gradient-to-r from-[#10B981] via-[#3578F6] via-[#8B5CF6] to-[#F97316] bg-clip-text text-transparent">
+                  right the first time.
+                </span>
+              </h1>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-[#9DAEC3] lg:mx-0">
+                FirstPass gives Indian MSME suppliers and B2B finance teams one 3D-instrumented
+                command center to enforce each buyer&apos;s PO, GRN, price, quantity, and
+                supporting-document rules before submission — zero hidden AI inside validation.
+              </p>
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5 lg:justify-start">
+                <Link href={user ? "/dashboard" : "/login"}>
+                  <Button variant="spectrum" size="lg" className="px-6 py-3">
+                    {user ? "Go to Command Center" : "Launch Workspace"}
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link href="/login">
+                  <Button variant="emerald" size="lg" className="px-5 py-3">
+                    Connect with Claude MCP
+                  </Button>
+                </Link>
+                <Link href="/settings/mcp">
+                  <Button variant="violet" size="lg" className="px-5 py-3">
+                    Developer Console
+                  </Button>
+                </Link>
+              </div>
             </div>
-            <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-5xl lg:text-6xl">
-              Get your invoices accepted{" "}
-              <span className="bg-gradient-to-r from-blue-600 to-teal-500 bg-clip-text text-transparent">
-                right the first time.
-              </span>
-            </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-400 sm:text-lg">
-              FirstPass gives Indian MSME suppliers and B2B finance teams one workspace to enforce
-              each buyer&apos;s PO, GRN, price, quantity, and supporting-document rules before
-              submission — without integrating into every buyer&apos;s ERP.
-            </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <Link
-                href={user ? "/dashboard" : "/login"}
-                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition-all hover:bg-blue-700"
+
+            <div className="lg:col-span-5">
+              <TiltCard3D
+                accent="spectrum"
+                className="relative overflow-hidden p-4 shadow-2xl dark:bg-[#101A2B]"
               >
-                {user ? "Go to Dashboard" : "Launch Workspace"}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-              >
-                Connect with Claude MCP
-              </Link>
+                <div className="mb-2 flex items-center justify-between text-[11px] font-semibold">
+                  <span className="flex items-center gap-1.5 text-[#39D6E8]">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#10B981]" />
+                    Interactive 3D Compliance Mesh
+                  </span>
+                  <div className="flex gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-[#10B981]" />
+                    <span className="h-2 w-2 rounded-full bg-[#3578F6]" />
+                    <span className="h-2 w-2 rounded-full bg-[#8B5CF6]" />
+                    <span className="h-2 w-2 rounded-full bg-[#F97316]" />
+                    <span className="h-2 w-2 rounded-full bg-[#F16A73]" />
+                  </div>
+                </div>
+                <ThreePrismHero className="h-64 w-full" />
+                <div className="mt-2 rounded-xl border border-slate-200/70 bg-slate-50/70 p-2 dark:border-[#24344D] dark:bg-[#0B1220]/80">
+                  <FinancialCanvasWave className="h-14 w-full" />
+                </div>
+              </TiltCard3D>
             </div>
           </div>
         </section>
 
         <section className="mx-auto max-w-6xl px-6 py-16">
           <div className="grid gap-6 md:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+            <TiltCard3D accent="blue" className="p-6">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/15 text-[#3578F6]">
                 <Layers className="h-5 w-5" />
               </div>
               <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
                 Buyer-Specific Checklists
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
                 Configure PO mandates, GRN matching, delivery proof, GSTIN rules, and price/quantity
                 tolerances independently for every corporate buyer.
               </p>
-            </div>
+            </TiltCard3D>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-600 dark:bg-teal-950/60 dark:text-teal-400">
+            <TiltCard3D accent="emerald" className="p-6">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-[#10B981]">
                 <FileCheck2 className="h-5 w-5" />
               </div>
               <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
                 100% Deterministic Validation
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
                 Every check runs exact Decimal arithmetic, PO line matching, GRN accepted-quantity
                 verification, and duplicate detection in Python — zero AI inside FirstPass.
               </p>
-            </div>
+            </TiltCard3D>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <TiltCard3D accent="violet" className="p-6">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-violet-500/15 text-[#8B5CF6]">
                 <Cpu className="h-5 w-5" />
               </div>
               <h2 className="mt-4 text-base font-semibold text-slate-900 dark:text-white">
                 Works Directly From Claude
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-[#9DAEC3]">
                 Connect Claude via FirstPass&apos;s authenticated remote MCP Streamable HTTP server
                 to register invoices, run readiness checks, and inspect discrepancies.
               </p>
-            </div>
+            </TiltCard3D>
           </div>
         </section>
 
-        <section className="border-t border-slate-200 bg-slate-50 px-6 py-14 dark:border-slate-800 dark:bg-slate-900/40">
+        <section className="border-t border-slate-200 bg-white/60 px-6 py-14 dark:border-[#24344D] dark:bg-[#101A2B]/60">
           <div className="mx-auto flex max-w-5xl flex-col items-start justify-between gap-8 md:flex-row md:items-center">
             <div>
               <h3 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -134,20 +171,20 @@ export default function LandingPage() {
               </h3>
               <ul className="mt-4 space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
                   Preserves full validation run history and immutable activity logs
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                  <CheckCircle2 className="h-4 w-4 text-[#F97316]" />
                   Private document storage with SHA-256 checksums and signed download URLs
                 </li>
                 <li className="flex items-center gap-2">
-                  <Lock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                  <Lock className="h-4 w-4 text-[#F16A73]" />
                   Workspace isolation and scoped MCP API keys with instant revocation
                 </li>
               </ul>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 text-xs text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 md:max-w-xs">
+            <TiltCard3D accent="orange" className="p-5 text-xs text-slate-600 dark:text-slate-300 md:max-w-xs">
               <p className="font-semibold text-slate-900 dark:text-white">
                 Operational Scope Notice
               </p>
@@ -155,7 +192,7 @@ export default function LandingPage() {
                 FirstPass helps suppliers detect discrepancies and organize evidence prior to manual
                 buyer portal submission. It does not guarantee buyer acceptance or payment.
               </p>
-            </div>
+            </TiltCard3D>
           </div>
         </section>
       </main>
