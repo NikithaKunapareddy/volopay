@@ -50,3 +50,11 @@ FirstPass is a supplier-owned, multi-buyer invoice-readiness and exception-resol
 5. **Immutable Audit & Validation History**:
    - Every validation run creates a new `validation_runs` row and new `validation_findings` rows without deleting prior runs.
    - Every resolution or waiver appends a `finding_resolutions` row and logs an `activity_events` record.
+
+## 3. Enterprise 3D & Interactive UI Layer
+
+- **Three.js WebGL Visualizers**: `ThreePrismHero` (crystalline core, orbital torus rings, mouse parallax) and `ThreeNetworkBg` (split-screen login mesh).
+- **HTML5 2D Canvas Telemetry**: `FinancialCanvasWave` (`requestAnimationFrame` harmonic waveform with pointer-reactive focus).
+- **Kinetic Primitives & 3D Perspective**: Framer Motion `Button` variants (`spectrum`, `emerald`, `violet`, `amber`, `primary`, `danger`) with specular sheen and `TiltCard3D` perspective cards.
+- **Validation Dependency Graph**: Interactive React Flow (`@xyflow/react`) pipeline diagram in `ValidationPipelineFlow` reflecting real backend run results per node.
+
