@@ -87,7 +87,12 @@ class Settings(BaseSettings):
 
     @property
     def allowed_cors_origins(self) -> list[str]:
-        origins = {"http://localhost:3000", "http://127.0.0.1:3000"}
+        origins = {
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "http://localhost:3001",
+            "http://127.0.0.1:3001",
+        }
         if self.FRONTEND_URL:
             origins.add(self.FRONTEND_URL.rstrip("/"))
         if self.CORS_ORIGINS:

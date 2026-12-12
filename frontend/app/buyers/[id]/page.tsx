@@ -39,6 +39,20 @@ export default function BuyerDetailPage() {
     queryFn: () => apiFetch<InvoiceSummary[]>(`/api/v1/invoices?buyer_id=${id}`),
   });
 
+  const { data: ruleVersions } = useQuery({
+    queryKey: ["buyer-rule-versions", id],
+    queryFn: () =>
+      apiFetch<
+        {
+          id: string;
+          version_number: number;
+          changed_fields: string[];
+          changed_by_label: string | null;
+          created_at: string;
+        }[]
+      >(`/api/v1/buyers/${id}/rule-versions`),
+  });
+
   const [profileForm, setProfileForm] = useState({
     name: "",
     legal_name: "",
@@ -128,6 +142,7 @@ export default function BuyerDetailPage() {
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["buyer", id] });
+      qc.invalidateQueries({ queryKey: ["buyer-rule-versions", id] });
       setSavedBanner("Buyer invoice requirements saved.");
     },
   });
@@ -398,6 +413,37 @@ export default function BuyerDetailPage() {
           </div>
         </Card>
       </div>
+
+      <Card className="mt-6 overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-3.5 dark:border-slate-800">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Rule Configuration Version History
+          </h3>
+        </div>
+        {!ruleVersions || ruleVersions.length === 0 ? (
+          <div className="px-5 py-6 text-xs text-slate-500">
+            No rule modifications recorded yet. Saving requirements creates an immutable version snapshot.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {ruleVersions.map((v) => (
+              <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 text-xs">
+                <div>
+                  <span className="rounded bg-blue-50 px-2 py-0.5 font-mono font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                    v{v.version_number}
+                  </span>{" "}
+                  <span className="ml-2 text-slate-700 dark:text-slate-300">
+                    Changed: {v.changed_fields.join(", ") || "Initial setup"}
+                  </span>
+                </div>
+                <span className="text-slate-500">
+                  {v.changed_by_label || "User"} • {formatDate(v.created_at)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
     </AppShell>
   );
 }

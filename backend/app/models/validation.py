@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String, Text, Uuid
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -94,3 +95,33 @@ class FindingResolution(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
     finding: Mapped["ValidationFinding"] = relationship(back_populates="resolutions")
+
+
+class ReadinessCertificate(Base):
+    __tablename__ = "readiness_certificates"
+    __table_args__ = (
+        Index("ix_readiness_certificates_workspace_id", "workspace_id"),
+        Index("ix_readiness_certificates_invoice_id", "invoice_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    invoice_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("invoice_cases.id", ondelete="CASCADE"), nullable=False
+    )
+    validation_run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("validation_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    certificate_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    overall_readiness: Mapped[str] = mapped_column(String(40), nullable=False)
+    rule_config_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    passed_checks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_checks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    warning_checks: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    documents_verified: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=False
+    )
+    issued_by: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)

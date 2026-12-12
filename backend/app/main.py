@@ -9,7 +9,7 @@ from app.config import get_settings
 from app.database import AsyncSessionLocal
 from app.mcp.auth_middleware import McpAuthMiddleware
 from app.mcp.server import create_mcp_asgi_app, mcp
-from app.routers import auth, buyers, documents, invoices, mcp_keys, purchase_orders, reports
+from app.routers import auth, buyers, documents, enterprise, invoices, mcp_keys, purchase_orders, reports
 
 logging.basicConfig(
     level=logging.INFO,
@@ -77,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(documents.router)
     app.include_router(reports.router)
     app.include_router(mcp_keys.router)
+    app.include_router(enterprise.router)
 
     # Mount authenticated Streamable HTTP MCP server at /mcp
     mcp_starlette_app = create_mcp_asgi_app()

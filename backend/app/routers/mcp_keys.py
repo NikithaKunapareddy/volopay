@@ -1,10 +1,13 @@
 import uuid
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_auth
+from app.mcp import server as mcp_server
+from app.mcp.auth_middleware import current_mcp_auth
 from app.mcp.tool_catalog import MCP_TOOLS_CATALOG
 from app.schemas.audit import (
     McpApiKeyCreatedResponse,
@@ -73,3 +76,29 @@ async def revoke_key(
     db: AsyncSession = Depends(get_db),
 ):
     return await mcp_key_service.revoke_mcp_key(db, auth, key_id)
+
+
+class McpPlaygroundRequest(BaseModel):
+    tool_name: str
+    arguments: dict = Field(default_factory=dict)
+
+
+@router.post("/api/v1/mcp/playground")
+async def execute_mcp_tool_playground(
+    payload: McpPlaygroundRequest,
+    auth: AuthContext = Depends(get_current_auth),
+):
+    """Execute a registered MCP tool through the exact same MCP server handler."""
+    tool_fn = getattr(mcp_server, payload.tool_name, None)
+    allowed_names = {t["name"] for t in MCP_TOOLS_CATALOG}
+    if payload.tool_name not in allowed_names or tool_fn is None:
+        raise HTTPException(status_code=404, detail=f"Unknown MCP tool: {payload.tool_name}")
+
+    token = current_mcp_auth.set(auth)
+    try:
+        result = await tool_fn(**payload.arguments)
+        return {"tool_name": payload.tool_name, "result": result}
+    except TypeError as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid tool arguments: {exc}") from exc
+    finally:
+        current_mcp_auth.reset(token)

@@ -134,3 +134,24 @@ async def update_buyer_requirements(
     db: AsyncSession = Depends(get_db),
 ):
     return await buyer_service.upsert_buyer_requirements(db, auth, buyer_id, payload)
+
+
+@router.get("/api/v1/buyers/{buyer_id}/rule-versions")
+async def list_buyer_rule_versions(
+    buyer_id: uuid.UUID,
+    auth: AuthContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+):
+    versions = await buyer_service.list_buyer_rule_versions(db, auth.workspace_id, buyer_id)
+    return [
+        {
+            "id": str(v.id),
+            "version_number": v.version_number,
+            "changed_fields": v.changed_fields,
+            "previous_snapshot": v.previous_snapshot,
+            "new_snapshot": v.new_snapshot,
+            "changed_by_label": v.changed_by_label,
+            "created_at": v.created_at.isoformat(),
+        }
+        for v in versions
+    ]

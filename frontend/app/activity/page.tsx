@@ -2,16 +2,45 @@
 
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import {
+  Activity as ActivityIcon,
+  CheckCircle2,
+  ClipboardList,
+  Cpu,
+  FileCheck2,
+  KeyRound,
+  Search,
+  Upload,
+} from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Card, PageHeader, Select } from "@/components/ui/primitives";
+import { Card, Input, PageHeader } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { ActivityEvent } from "@/types";
 
+const ENTITY_PILLS = [
+  { key: "", label: "All Events" },
+  { key: "INVOICE", label: "Invoices" },
+  { key: "BUYER", label: "Buyers & Rules" },
+  { key: "PURCHASE_ORDER", label: "Purchase Orders" },
+  { key: "MCP_KEY", label: "MCP Keys" },
+];
+
+function EventIcon({ action }: { action: string }) {
+  if (action.includes("VALIDATION")) return <CheckCircle2 className="h-4 w-4 text-teal-600" />;
+  if (action.includes("DOCUMENT")) return <Upload className="h-4 w-4 text-blue-600" />;
+  if (action.includes("MCP")) return <KeyRound className="h-4 w-4 text-indigo-600" />;
+  if (action.includes("PO") || action.includes("GRN"))
+    return <ClipboardList className="h-4 w-4 text-amber-600" />;
+  if (action.includes("INVOICE")) return <FileCheck2 className="h-4 w-4 text-[#315EF5]" />;
+  return <ActivityIcon className="h-4 w-4 text-slate-500" />;
+}
+
 export default function ActivityPage() {
   const [entityType, setEntityType] = useState("");
+  const [search, setSearch] = useState("");
 
-  const { data: events, isLoading } = useQuery({
+  const { data: events = [], isLoading } = useQuery({
     queryKey: ["activity-log", entityType],
     queryFn: () => {
       const params = new URLSearchParams({ limit: "200" });
@@ -20,74 +49,89 @@ export default function ActivityPage() {
     },
   });
 
+  const filtered = events.filter((ev) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return (
+      ev.description.toLowerCase().includes(q) ||
+      ev.action.toLowerCase().includes(q) ||
+      (ev.actor_label || "").toLowerCase().includes(q)
+    );
+  });
+
   return (
     <AppShell>
       <PageHeader
-        title="Activity History"
-        subtitle="Immutable audit trail of invoice creations, validations, finding resolutions, document uploads, and MCP calls."
-        actions={
-          <Select
-            className="w-48"
-            value={entityType}
-            onChange={(e) => setEntityType(e.target.value)}
-          >
-            <option value="">All Record Types</option>
-            <option value="INVOICE">Invoices</option>
-            <option value="BUYER">Buyers</option>
-            <option value="PURCHASE_ORDER">Purchase Orders</option>
-            <option value="MCP_KEY">MCP API Keys</option>
-          </Select>
-        }
+        title="Immutable Audit Timeline"
+        subtitle="Chronological, tamper-resistant record of every workspace action and Claude MCP invocation."
       />
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-              <tr>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">Description</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    Loading audit log...
-                  </td>
-                </tr>
-              ) : !events || events.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    No activity recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                events.map((ev) => (
-                  <tr key={ev.id} className="hover:bg-slate-50/70">
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
-                      {formatDateTime(ev.created_at)}
-                    </td>
-                    <td className="px-4 py-3 text-xs font-semibold text-slate-800">
-                      {ev.actor_label || "System"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-700">
-                        {ev.action}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{ev.entity_type}</td>
-                    <td className="px-4 py-3 text-xs text-slate-700">{ev.description}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {ENTITY_PILLS.map((p) => (
+            <button
+              key={p.key}
+              onClick={() => setEntityType(p.key)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
+                entityType === p.key
+                  ? "bg-[#315EF5] text-white shadow-sm"
+                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
-      </Card>
+        <div className="relative w-full sm:w-72">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+          <Input
+            className="pl-9"
+            placeholder="Filter by actor, action, invoice..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {isLoading ? (
+        <Card className="p-8 text-center text-sm text-slate-500">Loading audit timeline...</Card>
+      ) : filtered.length === 0 ? (
+        <Card className="p-10 text-center text-sm text-slate-500">No audit events found.</Card>
+      ) : (
+        <div className="relative ml-4 space-y-4 border-l-2 border-slate-200 pl-6 dark:border-slate-800">
+          {filtered.map((ev) => (
+            <div key={ev.id} className="relative">
+              <div className="absolute -left-[35px] top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                <EventIcon action={ev.action} />
+              </div>
+              <Card className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                      {ev.action}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {ev.actor_label || "System"}
+                    </span>
+                    {ev.actor_label?.includes("MCP") && (
+                      <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                        <Cpu className="h-3 w-3" /> MCP
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-slate-500">{formatDateTime(ev.created_at)}</span>
+                </div>
+                <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">{ev.description}</p>
+                {ev.metadata_json && Object.keys(ev.metadata_json).length > 0 && (
+                  <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-50 p-2 font-mono text-[11px] text-slate-600 dark:bg-slate-950 dark:text-slate-400">
+                    {JSON.stringify(ev.metadata_json)}
+                  </pre>
+                )}
+              </Card>
+            </div>
+          ))}
+        </div>
+      )}
     </AppShell>
   );
 }

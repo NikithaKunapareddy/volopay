@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { ArrowUpRight, ClipboardList, PackageCheck, Plus, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import {
   Button,
@@ -87,10 +87,10 @@ export default function PurchaseOrdersPage() {
   return (
     <AppShell>
       <PageHeader
-        title="Purchase Orders"
-        subtitle="Manage buyer purchase orders, line-item prices, and remaining billable quantities."
+        title="Purchase Orders & Utilization"
+        subtitle="Track buyer purchase orders, GRN confirmations, billed value, and remaining billable limits."
         actions={
-          <Button onClick={() => setModalOpen(true)}>
+          <Button size="sm" onClick={() => setModalOpen(true)}>
             <Plus className="h-4 w-4" />
             Register Purchase Order
           </Button>
@@ -126,67 +126,102 @@ export default function PurchaseOrdersPage() {
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
-              <tr>
-                <th className="px-4 py-3">PO Number</th>
-                <th className="px-4 py-3">Buyer</th>
-                <th className="px-4 py-3">PO Date</th>
-                <th className="px-4 py-3">Valid Until</th>
-                <th className="px-4 py-3">Lines</th>
-                <th className="px-4 py-3 text-right">Total</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {isLoading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    Loading purchase orders...
-                  </td>
-                </tr>
-              ) : !pos || pos.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
-                    No purchase orders found.
-                  </td>
-                </tr>
-              ) : (
-                pos.map((po) => (
-                  <tr key={po.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3 font-semibold text-slate-900">
-                      <Link href={`/purchase-orders/${po.id}`} className="hover:text-blue-600">
-                        {po.po_number}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-3 text-slate-700">{po.buyer_name}</td>
-                    <td className="px-4 py-3 text-slate-600">{formatDate(po.po_date)}</td>
-                    <td className="px-4 py-3 text-slate-600">{formatDate(po.valid_until)}</td>
-                    <td className="px-4 py-3 text-slate-600">{po.lines.length}</td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-900">
-                      {formatCurrency(po.total_amount, po.currency)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={po.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
+      {isLoading ? (
+        <Card className="p-8 text-center text-sm text-slate-500">Loading purchase orders...</Card>
+      ) : !pos || pos.length === 0 ? (
+        <Card className="p-10 text-center">
+          <ClipboardList className="mx-auto h-8 w-8 text-slate-400" />
+          <p className="mt-2 text-sm font-semibold text-slate-800 dark:text-white">
+            No purchase orders found
+          </p>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {pos.map((po) => {
+            const totalQty = po.lines.reduce((s, l) => s + Number(l.ordered_quantity), 0);
+            const billedQty = po.lines.reduce((s, l) => s + Number(l.billed_quantity), 0);
+            const pct = totalQty > 0 ? Math.min(100, Math.round((billedQty / totalQty) * 100)) : 0;
+            const billedVal = po.lines.reduce(
+              (s, l) => s + Number(l.billed_quantity) * Number(l.unit_price),
+              0
+            );
+            const remainingVal = Math.max(0, Number(po.total_amount) - billedVal);
+
+            return (
+              <Card key={po.id} className="flex flex-col justify-between p-5">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
                       <Link
                         href={`/purchase-orders/${po.id}`}
-                        className="text-xs font-semibold text-blue-600 hover:underline"
+                        className="text-base font-bold text-slate-900 hover:text-[#315EF5] dark:text-white"
                       >
-                        Open
+                        {po.po_number}
                       </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                      <p className="text-xs text-slate-500">
+                        {po.buyer_name} • Issued {formatDate(po.po_date)} • Valid until{" "}
+                        {formatDate(po.valid_until)}
+                      </p>
+                    </div>
+                    <StatusBadge status={po.status} />
+                  </div>
+
+                  {/* Visual PO Consumption Bar */}
+                  <div className="mt-4 rounded-xl bg-slate-50 p-3.5 dark:bg-slate-950/60">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-600 dark:text-slate-400">
+                        PO Utilization ({pct}%)
+                      </span>
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {billedQty} / {totalQty} units billed
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#315EF5] to-[#0DAD83] transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 text-[11px]">
+                      <div>
+                        <p className="text-slate-500">PO Value</p>
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {formatCurrency(po.total_amount, po.currency)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Billed</p>
+                        <p className="font-semibold text-blue-700 dark:text-blue-400">
+                          {formatCurrency(billedVal, po.currency)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-slate-500">Remaining</p>
+                        <p className="font-semibold text-teal-700 dark:text-teal-400">
+                          {formatCurrency(remainingVal, po.currency)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
+                  <div className="flex items-center gap-1.5 text-slate-500">
+                    <PackageCheck className="h-3.5 w-3.5 text-teal-600" />
+                    <span>{po.goods_receipts.length} GRN(s) recorded</span>
+                  </div>
+                  <Link
+                    href={`/purchase-orders/${po.id}`}
+                    className="inline-flex items-center gap-1 font-semibold text-[#315EF5] hover:underline"
+                  >
+                    Inspect Lines &amp; GRNs <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </Card>
+            );
+          })}
         </div>
-      </Card>
+      )}
 
       <Modal
         open={modalOpen}
@@ -208,7 +243,7 @@ export default function PurchaseOrdersPage() {
           )}
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Buyer *</label>
+              <label className="mb-1 block text-xs font-medium">Buyer *</label>
               <Select
                 required
                 value={form.buyer_id || buyers?.[0]?.id || ""}
@@ -222,7 +257,7 @@ export default function PurchaseOrdersPage() {
               </Select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">PO Number *</label>
+              <label className="mb-1 block text-xs font-medium">PO Number *</label>
               <Input
                 required
                 placeholder="e.g. PO-105"
@@ -231,7 +266,7 @@ export default function PurchaseOrdersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">PO Date *</label>
+              <label className="mb-1 block text-xs font-medium">PO Date *</label>
               <Input
                 type="date"
                 required
@@ -240,7 +275,7 @@ export default function PurchaseOrdersPage() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-slate-700">Valid Until</label>
+              <label className="mb-1 block text-xs font-medium">Valid Until</label>
               <Input
                 type="date"
                 value={form.valid_until}
@@ -251,9 +286,7 @@ export default function PurchaseOrdersPage() {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Line Items
-              </span>
+              <span className="text-xs font-semibold uppercase text-slate-500">Line Items</span>
               <button
                 type="button"
                 onClick={() =>
@@ -261,23 +294,17 @@ export default function PurchaseOrdersPage() {
                     ...form,
                     lines: [
                       ...form.lines,
-                      {
-                        item_code: "",
-                        description: "",
-                        ordered_quantity: "1",
-                        unit_price: "0.00",
-                        tax_rate: "0",
-                      },
+                      { item_code: "", description: "", ordered_quantity: "1", unit_price: "0.00", tax_rate: "0" },
                     ],
                   })
                 }
-                className="text-xs font-semibold text-blue-600 hover:underline"
+                className="text-xs font-semibold text-[#315EF5] hover:underline"
               >
                 + Add Line
               </button>
             </div>
             {form.lines.map((line, idx) => (
-              <div key={idx} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-12">
+              <div key={idx} className="grid gap-2 rounded-lg border border-slate-200 p-2.5 dark:border-slate-800 sm:grid-cols-12">
                 <div className="sm:col-span-2">
                   <Input
                     placeholder="SKU"
@@ -329,9 +356,7 @@ export default function PurchaseOrdersPage() {
                   {form.lines.length > 1 && (
                     <button
                       type="button"
-                      onClick={() =>
-                        setForm({ ...form, lines: form.lines.filter((_, i) => i !== idx) })
-                      }
+                      onClick={() => setForm({ ...form, lines: form.lines.filter((_, i) => i !== idx) })}
                       className="text-slate-400 hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -347,7 +372,7 @@ export default function PurchaseOrdersPage() {
               Cancel
             </Button>
             <Button type="submit" disabled={createMut.isPending}>
-              {createMut.isPending ? "Creating..." : "Create Purchase Order"}
+              Create Purchase Order
             </Button>
           </div>
         </form>

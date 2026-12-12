@@ -7,10 +7,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.buyer import BuyerProfile
+from app.models.buyer import BuyerProfile, BuyerRuleVersion
 from app.models.invoice import Document, InvoiceCase, InvoiceLine
 from app.models.purchase_order import GoodsReceipt, PurchaseOrder
-from app.models.validation import FindingResolution, ValidationFinding, ValidationRun
+from app.models.validation import (
+    FindingResolution,
+    ReadinessCertificate,
+    ValidationFinding,
+    ValidationRun,
+)
 from app.schemas.invoice import (
     InvoiceCreate,
     InvoiceDetailResponse,
@@ -976,3 +981,132 @@ async def transition_invoice_status(
     )
     await db.commit()
     return to_invoice_detail(await get_invoice_orm(db, auth.workspace_id, inv.id))
+
+
+async def get_latest_certificate(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+) -> dict | None:
+    await get_invoice_orm(db, workspace_id, invoice_id)
+    cert = (
+        await db.execute(
+            select(ReadinessCertificate)
+            .where(
+                ReadinessCertificate.workspace_id == workspace_id,
+                ReadinessCertificate.invoice_id == invoice_id,
+            )
+            .order_by(desc(ReadinessCertificate.issued_at))
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if cert is None:
+        return None
+    return {
+        "id": str(cert.id),
+        "certificate_code": cert.certificate_code,
+        "invoice_id": str(cert.invoice_id),
+        "validation_run_id": str(cert.validation_run_id),
+        "overall_readiness": cert.overall_readiness,
+        "rule_config_version": cert.rule_config_version,
+        "passed_checks": cert.passed_checks,
+        "failed_checks": cert.failed_checks,
+        "warning_checks": cert.warning_checks,
+        "documents_verified": cert.documents_verified,
+        "issued_at": cert.issued_at.isoformat(),
+    }
+
+
+async def issue_readiness_certificate(
+    db: AsyncSession,
+    auth: AuthContext,
+    invoice_id: uuid.UUID,
+) -> dict:
+    auth.require_write_role()
+    inv = await get_invoice_orm(db, auth.workspace_id, invoice_id)
+    runs = await list_validation_runs(db, auth.workspace_id, invoice_id)
+    if not runs:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Run deterministic validation before issuing a readiness certificate.",
+        )
+    latest = runs[0]
+    open_errors = [f for f in latest.findings if f.status == "OPEN" and f.severity == "ERROR"]
+    if latest.overall_status != "READY_FOR_SUBMISSION" or open_errors:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Readiness certificate can only be issued when all mandatory blocking checks pass.",
+        )
+
+    rule_ver = (
+        await db.execute(
+            select(func.coalesce(func.max(BuyerRuleVersion.version_number), 1)).where(
+                BuyerRuleVersion.workspace_id == auth.workspace_id,
+                BuyerRuleVersion.buyer_id == inv.buyer_id,
+            )
+        )
+    ).scalar_one()
+
+    cert = ReadinessCertificate(
+        workspace_id=auth.workspace_id,
+        invoice_id=inv.id,
+        validation_run_id=latest.id,
+        certificate_code=f"FP-CERT-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{str(inv.id)[:6].upper()}",
+        overall_readiness=latest.overall_status,
+        rule_config_version=int(rule_ver),
+        passed_checks=latest.passed_checks,
+        failed_checks=latest.failed_checks,
+        warning_checks=latest.warning_checks,
+        documents_verified=[f"{d.document_type}: {d.file_name}" for d in inv.documents],
+        issued_by=auth.user_id,
+    )
+    db.add(cert)
+    await record_activity(
+        db,
+        workspace_id=auth.workspace_id,
+        entity_type="INVOICE",
+        entity_id=inv.id,
+        action="READINESS_CERTIFIED",
+        description=f"Issued Readiness Certificate {cert.certificate_code} for {inv.invoice_number}.",
+        actor_user_id=auth.user_id,
+        actor_label=auth.actor_label,
+        metadata={"certificate_code": cert.certificate_code, "run_id": str(latest.id)},
+    )
+    await db.commit()
+    return await get_latest_certificate(db, auth.workspace_id, invoice_id)  # type: ignore[return-value]
+
+
+async def compare_validation_runs(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    invoice_id: uuid.UUID,
+) -> dict:
+    runs = await list_validation_runs(db, workspace_id, invoice_id)
+    if len(runs) < 2:
+        return {"has_comparison": False, "latest_run_number": runs[0].run_number if runs else None}
+    latest, prev = runs[0], runs[1]
+    latest_codes = {f.finding_code: f for f in latest.findings}
+    prev_codes = {f.finding_code: f for f in prev.findings}
+
+    resolved_codes = [
+        {"finding_code": code, "title": prev_codes[code].title}
+        for code in sorted(set(prev_codes.keys()) - set(latest_codes.keys()))
+    ]
+    new_codes = [
+        {"finding_code": code, "title": latest_codes[code].title, "severity": latest_codes[code].severity}
+        for code in sorted(set(latest_codes.keys()) - set(prev_codes.keys()))
+    ]
+    persisting_codes = [
+        {"finding_code": code, "title": latest_codes[code].title, "severity": latest_codes[code].severity}
+        for code in sorted(set(latest_codes.keys()) & set(prev_codes.keys()))
+    ]
+    return {
+        "has_comparison": True,
+        "previous_run_number": prev.run_number,
+        "previous_status": prev.overall_status,
+        "latest_run_number": latest.run_number,
+        "latest_status": latest.overall_status,
+        "resolved_since_previous": resolved_codes,
+        "new_findings": new_codes,
+        "persisting_findings": persisting_codes,
+    }

@@ -9,12 +9,13 @@ from app.models.workspace import LocalUser, Workspace, WorkspaceMember
 from app.schemas.auth import (
     LoginRequest,
     LoginResponse,
+    RegisterRequest,
     UserProfileResponse,
     WorkspaceMemberResponse,
     WorkspaceResponse,
     WorkspaceUpdateRequest,
 )
-from app.security.auth import AuthContext, create_local_access_token, verify_password
+from app.security.auth import AuthContext, create_local_access_token, hash_password, verify_password
 
 router = APIRouter(tags=["auth", "workspace"])
 
@@ -98,6 +99,72 @@ async def login(payload: LoginRequest, db: AsyncSession = Depends(get_db)):
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid email or password.",
+    )
+
+
+@router.post("/api/v1/auth/register", response_model=LoginResponse, status_code=201)
+async def register(payload: RegisterRequest, db: AsyncSession = Depends(get_db)):
+    settings = get_settings()
+    email = payload.email.strip().lower()
+
+    if settings.LOCAL_DEV_MODE:
+        existing = (
+            await db.execute(select(LocalUser).where(LocalUser.email == email))
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists. Please sign in.",
+            )
+        ws = Workspace(
+            name=payload.workspace_name.strip(),
+            country="India",
+            default_currency="INR",
+        )
+        db.add(ws)
+        await db.flush()
+
+        user = LocalUser(
+            email=email,
+            full_name=payload.full_name.strip(),
+            password_hash=hash_password(payload.password),
+        )
+        db.add(user)
+        await db.flush()
+
+        db.add(
+            WorkspaceMember(
+                workspace_id=ws.id,
+                user_id=user.id,
+                email=email,
+                full_name=user.full_name,
+                role="OWNER",
+            )
+        )
+        await db.commit()
+
+        token = create_local_access_token(
+            user_id=user.id,
+            email=email,
+            workspace_id=ws.id,
+            role="OWNER",
+        )
+        return LoginResponse(
+            access_token=token,
+            user=UserProfileResponse(
+                user_id=user.id,
+                email=email,
+                full_name=user.full_name,
+                workspace_id=ws.id,
+                workspace_name=ws.name,
+                role="OWNER",
+                auth_mode="local",
+            ),
+        )
+
+    raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Self-registration is disabled in this environment; use Supabase Auth.",
     )
 
 

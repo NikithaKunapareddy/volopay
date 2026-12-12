@@ -1,11 +1,16 @@
 import uuid
 from decimal import Decimal
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.buyer import BuyerDocumentRequirement, BuyerProfile, BuyerRequirement
+from app.models.buyer import (
+    BuyerDocumentRequirement,
+    BuyerProfile,
+    BuyerRequirement,
+    BuyerRuleVersion,
+)
 from app.models.invoice import InvoiceCase
 from app.models.purchase_order import PurchaseOrder
 from app.schemas.buyer import BuyerCreate, BuyerRequirementsUpdate, BuyerUpdate
@@ -230,6 +235,43 @@ async def archive_buyer(
     return {"status": "deleted", "buyer_id": str(buyer_id)}
 
 
+def _req_snapshot(req: BuyerRequirement | None) -> dict | None:
+    if req is None:
+        return None
+    return {
+        "requires_po": req.requires_po,
+        "requires_grn": req.requires_grn,
+        "requires_delivery_proof": req.requires_delivery_proof,
+        "requires_quality_certificate": req.requires_quality_certificate,
+        "requires_signed_invoice": req.requires_signed_invoice,
+        "requires_gstin": req.requires_gstin,
+        "requires_valid_po_date": req.requires_valid_po_date,
+        "price_tolerance_percent": str(req.price_tolerance_percent),
+        "price_tolerance_absolute": str(req.price_tolerance_absolute),
+        "quantity_tolerance_percent": str(req.quantity_tolerance_percent),
+        "invoice_date_window_days": req.invoice_date_window_days,
+        "accepted_currency": req.accepted_currency,
+        "submission_instructions": req.submission_instructions,
+    }
+
+
+async def list_buyer_rule_versions(
+    db: AsyncSession,
+    workspace_id: uuid.UUID,
+    buyer_id: uuid.UUID,
+) -> list[BuyerRuleVersion]:
+    await get_buyer(db, workspace_id, buyer_id)
+    stmt = (
+        select(BuyerRuleVersion)
+        .where(
+            BuyerRuleVersion.workspace_id == workspace_id,
+            BuyerRuleVersion.buyer_id == buyer_id,
+        )
+        .order_by(desc(BuyerRuleVersion.version_number))
+    )
+    return list((await db.execute(stmt)).scalars().all())
+
+
 async def upsert_buyer_requirements(
     db: AsyncSession,
     auth: AuthContext,
@@ -239,6 +281,7 @@ async def upsert_buyer_requirements(
     auth.require_write_role()
     buyer = await get_buyer(db, auth.workspace_id, buyer_id)
     req = buyer.requirements
+    prev_snapshot = _req_snapshot(req)
     if req is None:
         req = BuyerRequirement(
             workspace_id=auth.workspace_id,
@@ -275,6 +318,33 @@ async def upsert_buyer_requirements(
                     description=item.description,
                 )
             )
+
+    new_snapshot = _req_snapshot(req) or {}
+    changed_fields = (
+        [k for k, v in new_snapshot.items() if prev_snapshot.get(k) != v]
+        if prev_snapshot
+        else list(new_snapshot.keys())
+    )
+    max_ver = (
+        await db.execute(
+            select(func.coalesce(func.max(BuyerRuleVersion.version_number), 0)).where(
+                BuyerRuleVersion.workspace_id == auth.workspace_id,
+                BuyerRuleVersion.buyer_id == buyer.id,
+            )
+        )
+    ).scalar_one()
+    db.add(
+        BuyerRuleVersion(
+            workspace_id=auth.workspace_id,
+            buyer_id=buyer.id,
+            version_number=int(max_ver) + 1,
+            previous_snapshot=prev_snapshot,
+            new_snapshot=new_snapshot,
+            changed_fields=changed_fields,
+            changed_by=auth.user_id,
+            changed_by_label=auth.actor_label,
+        )
+    )
 
     await record_activity(
         db,

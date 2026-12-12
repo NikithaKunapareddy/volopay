@@ -191,6 +191,57 @@ async def mark_disputed(
     )
 
 
+from pydantic import BaseModel
+
+class BulkValidateRequest(BaseModel):
+    invoice_ids: list[uuid.UUID]
+
+
+@router.post("/api/v1/invoices/bulk-validate")
+async def bulk_validate_invoices(
+    payload: BulkValidateRequest,
+    auth: AuthContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+):
+    results = []
+    for iid in payload.invoice_ids[:25]:
+        try:
+            run = await invoice_service.run_validation(db, auth, iid)
+            results.append({"invoice_id": str(iid), "ok": True, "overall_status": run.overall_status})
+        except Exception as exc:
+            results.append({"invoice_id": str(iid), "ok": False, "error": str(exc)})
+    return {"results": results}
+
+
+@router.get("/api/v1/invoices/{invoice_id}/certificate")
+async def get_certificate(
+    invoice_id: uuid.UUID,
+    auth: AuthContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+):
+    cert = await invoice_service.get_latest_certificate(db, auth.workspace_id, invoice_id)
+    return {"certificate": cert}
+
+
+@router.post("/api/v1/invoices/{invoice_id}/certificate")
+async def create_certificate(
+    invoice_id: uuid.UUID,
+    auth: AuthContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+):
+    cert = await invoice_service.issue_readiness_certificate(db, auth, invoice_id)
+    return {"certificate": cert}
+
+
+@router.get("/api/v1/invoices/{invoice_id}/validation-compare")
+async def compare_validations(
+    invoice_id: uuid.UUID,
+    auth: AuthContext = Depends(get_current_auth),
+    db: AsyncSession = Depends(get_db),
+):
+    return await invoice_service.compare_validation_runs(db, auth.workspace_id, invoice_id)
+
+
 @router.post("/api/v1/invoices/{invoice_id}/mark-paid", response_model=InvoiceDetailResponse)
 async def mark_paid(
     invoice_id: uuid.UUID,

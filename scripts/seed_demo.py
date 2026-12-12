@@ -514,6 +514,153 @@ async def seed_demo_data(with_inv_104: bool = False) -> None:
                 )
                 await invoice_service.run_validation(db, auth, inv_104.id)
 
+        # 5. Additional Realistic Buyers, POs, and 13+ Invoices across scenarios
+        voltaic = (
+            await db.execute(
+                select(BuyerProfile).where(
+                    BuyerProfile.workspace_id == ws_id,
+                    BuyerProfile.name == "Voltaic Heavy Electricals",
+                )
+            )
+        ).scalar_one_or_none()
+        if voltaic is None:
+            voltaic = BuyerProfile(
+                workspace_id=ws_id,
+                name="Voltaic Heavy Electricals",
+                legal_name="Voltaic Heavy Electricals Ltd.",
+                gstin="24AAACV4321M1Z3",
+                address="GIDC Industrial Estate, Vadodara, Gujarat 390010",
+                contact_name="Vikram Desai",
+                contact_email="ap@voltaicheavy.example.in",
+                payment_terms_days=30,
+                default_currency="INR",
+                notes="[DEMO DATA] Enterprise transformer & switchgear buyer; requires GSTIN & PO.",
+                is_active=True,
+            )
+            db.add(voltaic)
+            await db.flush()
+            db.add(
+                BuyerRequirement(
+                    workspace_id=ws_id,
+                    buyer_id=voltaic.id,
+                    requires_po=True,
+                    requires_grn=False,
+                    requires_delivery_proof=False,
+                    requires_quality_certificate=False,
+                    requires_signed_invoice=False,
+                    requires_gstin=True,
+                    requires_valid_po_date=True,
+                    price_tolerance_percent=Decimal("0.5000"),
+                    price_tolerance_absolute=Decimal("0.00"),
+                    quantity_tolerance_percent=Decimal("0.0000"),
+                    invoice_date_window_days=90,
+                    accepted_currency="INR",
+                    submission_instructions="Supplier GSTIN mandatory; 0.5% max unit price variance.",
+                )
+            )
+            po_201 = PurchaseOrder(
+                workspace_id=ws_id,
+                buyer_id=voltaic.id,
+                po_number="PO-201",
+                normalized_po_number=normalize_identifier("PO-201"),
+                po_date=date(2026, 9, 15),
+                valid_until=date(2027, 3, 31),
+                currency="INR",
+                payment_terms_days=30,
+                status="ACTIVE",
+                notes="[DEMO DATA] Copper Busbar Assemblies",
+            )
+            db.add(po_201)
+            await db.flush()
+            po_201_line = PurchaseOrderLine(
+                workspace_id=ws_id,
+                purchase_order_id=po_201.id,
+                item_code="CBA-10",
+                description="Copper Busbar Assembly 400A",
+                ordered_quantity=Decimal("250.0000"),
+                unit_price=Decimal("1800.00"),
+                tax_rate=Decimal("18.00"),
+                discount_amount=Decimal("0.00"),
+            )
+            db.add(po_201_line)
+            await db.commit()
+
+            # Seed 13 varied realistic invoices across statuses & validation scenarios
+            sample_specs = [
+                ("INV-088", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "20", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 9, 25), date(2026, 10, 25), "PAID", False, "[DEMO] Settled Q3 invoice."),
+                ("INV-091", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "15", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 10, 5), date(2026, 11, 4), "ACKNOWLEDGED", False, "[DEMO] Buyer acknowledged; payment scheduled."),
+                ("INV-094", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "25", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 10, 18), date(2026, 11, 17), "SUBMITTED", False, "[DEMO] Submitted overdue invoice."),
+                ("INV-096", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "10", "1950.00", "18.00", "29AABCN1234F1Z5", date(2026, 11, 10), date(2026, 12, 10), "VALIDATE", True, "[DEMO] Price exceeds 0.5% tolerance."),
+                ("INV-097", voltaic.id, None, None, "CBA-10", "Copper Busbar Assembly 400A", "12", "1800.00", "18.00", None, date(2026, 11, 14), date(2026, 12, 14), "VALIDATE", True, "[DEMO] Missing PO reference and missing GSTIN."),
+                ("INV-098", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "30", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 11, 22), date(2026, 12, 22), "READY_FOR_SUBMISSION", True, "[DEMO] Passed all checks; ready to submit."),
+                ("INV-099", bharat.id, po_099.id, None, "PMH-22", "Precision Machined Housing", "25", "1200.00", "18.00", "29AABCN1234F1Z5", date(2026, 11, 26), date(2027, 1, 10), "VALIDATE", True, "[DEMO] Missing mandatory Quality Certificate."),
+                ("INV-100", bharat.id, po_099.id, None, "PMH-22", "Precision Machined Housing", "500", "1200.00", "18.00", "29AABCN1234F1Z5", date(2026, 11, 29), date(2027, 1, 13), "VALIDATE", True, "[DEMO] Quantity exceeds remaining PO balance."),
+                ("INV-103", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "18", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 12, 2), date(2027, 1, 1), "READY_FOR_SUBMISSION", True, "[DEMO] Validated and certified ready."),
+                ("INV-105", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "22", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 12, 4), date(2027, 1, 3), "DRAFT", False, "[DEMO] Draft invoice awaiting validation."),
+                ("INV-106", meridian.id, po_101.id, None, "ICU-01", "Industrial Control Unit", "10", "500.00", "0.00", "29AABCN1234F1Z5", date(2026, 12, 6), date(2027, 1, 5), "VALIDATE", True, "[DEMO] Missing delivery proof attachment."),
+                ("INV-107", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "14", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 12, 8), date(2027, 1, 7), "PAID", False, "[DEMO] Settled via NEFT."),
+                ("INV-108", voltaic.id, po_201.id, po_201_line.id, "CBA-10", "Copper Busbar Assembly 400A", "8", "1800.00", "18.00", "29AABCN1234F1Z5", date(2026, 12, 9), date(2027, 1, 8), "DISPUTED", False, "[DEMO] Buyer disputed batch serial reference."),
+            ]
+            for (
+                inv_num,
+                b_id,
+                p_id,
+                pl_id,
+                sku,
+                desc,
+                qty_s,
+                price_s,
+                tax_s,
+                gstin,
+                inv_dt,
+                due_dt,
+                target_st,
+                run_val,
+                note_s,
+            ) in sample_specs:
+                exists = (
+                    await db.execute(
+                        select(InvoiceCase.id).where(
+                            InvoiceCase.workspace_id == ws_id,
+                            InvoiceCase.invoice_number == inv_num,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if exists:
+                    continue
+                created_inv = await invoice_service.create_invoice(
+                    db,
+                    auth,
+                    InvoiceCreate(
+                        buyer_id=b_id,
+                        purchase_order_id=p_id,
+                        invoice_number=inv_num,
+                        supplier_name="Northstar Components",
+                        supplier_gstin=gstin,
+                        invoice_date=inv_dt,
+                        due_date=due_dt,
+                        currency="INR",
+                        notes=note_s,
+                        lines=[
+                            InvoiceLineInput(
+                                purchase_order_line_id=pl_id,
+                                item_code=sku,
+                                description=desc,
+                                quantity=Decimal(qty_s),
+                                unit_price=Decimal(price_s),
+                                tax_rate=Decimal(tax_s),
+                            )
+                        ],
+                    ),
+                )
+                if run_val:
+                    await invoice_service.run_validation(db, auth, created_inv.id)
+                if target_st in {"PAID", "ACKNOWLEDGED", "SUBMITTED", "DISPUTED", "READY_FOR_SUBMISSION"}:
+                    orm = await invoice_service.get_invoice_orm(db, ws_id, created_inv.id)
+                    orm.status = target_st
+                    orm.submission_status = "READY" if target_st == "READY_FOR_SUBMISSION" else target_st
+                    await db.commit()
+
     generate_demo_pdfs()
     print("Demo seeding complete.")
 

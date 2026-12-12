@@ -4,15 +4,29 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button, Card, PageHeader, StatusBadge } from "@/components/ui/primitives";
 import { apiFetch, downloadProtectedFile } from "@/lib/api";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
+import { useTheme } from "@/lib/theme";
 
 type ReportTab = "outstanding" | "exceptions" | "buyer-summary" | "validation-history";
 
 export default function ReportsPage() {
   const [tab, setTab] = useState<ReportTab>("outstanding");
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const gridColor = isDark ? "#1E293B" : "#E2E8F0";
+  const tickColor = isDark ? "#94A3B8" : "#475569";
 
   const { data: outstanding } = useQuery({
     queryKey: ["report-outstanding"],
@@ -35,30 +49,63 @@ export default function ReportsPage() {
       apiFetch<{ items: Record<string, unknown>[] }>("/api/v1/reports/validation-history"),
   });
 
-  const handleCsvExport = () => {
-    downloadProtectedFile(`/api/v1/reports/${tab}?format=csv`, `firstpass-${tab}.csv`);
-  };
+  const buyerChartData = (buyerSummary?.items || []).map((b) => ({
+    name: String(b.buyer_name),
+    value: Number(b.total_value || 0),
+    blocked: Number(b.blocked_count || 0),
+    ready: Number(b.ready_count || 0),
+  }));
 
   return (
     <AppShell>
       <PageHeader
-        title="Reports & Exports"
-        subtitle="Generate CSV and printable readiness reports directly from live workspace records."
+        title="Financial Reports & Analytics Studio"
+        subtitle="Live buyer-wise performance, open discrepancies, validation history, and CSV/print exports."
         actions={
           <>
-            <Button variant="outline" onClick={() => window.print()}>
-              <Printer className="h-4 w-4" />
-              Print View
+            <Button variant="outline" size="sm" onClick={() => window.print()}>
+              <Printer className="h-4 w-4" /> Print View
             </Button>
-            <Button onClick={handleCsvExport}>
-              <Download className="h-4 w-4" />
-              Export CSV
+            <Button
+              size="sm"
+              onClick={() =>
+                downloadProtectedFile(`/api/v1/reports/${tab}?format=csv`, `firstpass-${tab}.csv`)
+              }
+            >
+              <Download className="h-4 w-4" /> Export CSV
             </Button>
           </>
         }
       />
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      {/* Analytics Chart Band */}
+      <Card className="mb-6 p-5">
+        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+          Buyer-wise Total Exposure (INR)
+        </h2>
+        <p className="mb-4 text-xs text-slate-500">Aggregated directly from workspace invoice cases</p>
+        <div className="h-56">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={buyerChartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
+              <XAxis dataKey="name" tick={{ fontSize: 11, fill: tickColor }} />
+              <YAxis tick={{ fontSize: 11, fill: tickColor }} />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: isDark ? "#0F172A" : "#FFFFFF",
+                  borderColor: isDark ? "#1E293B" : "#E2E8F0",
+                  borderRadius: "8px",
+                  fontSize: "12px",
+                }}
+                formatter={(val) => formatCurrency(Number(val), "INR")}
+              />
+              <Bar dataKey="value" fill="#315EF5" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+
+      <div className="mb-4 flex flex-wrap gap-2">
         {(
           [
             ["outstanding", "Outstanding Invoices"],
@@ -72,8 +119,8 @@ export default function ReportsPage() {
             onClick={() => setTab(key)}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
               tab === key
-                ? "bg-slate-900 text-white"
-                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                ? "bg-[#315EF5] text-white"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
             }`}
           >
             {label}
@@ -85,7 +132,7 @@ export default function ReportsPage() {
         {tab === "outstanding" && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
                 <tr>
                   <th className="px-4 py-3">Invoice</th>
                   <th className="px-4 py-3">Buyer</th>
@@ -95,10 +142,10 @@ export default function ReportsPage() {
                   <th className="px-4 py-3">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {(outstanding?.items || []).map((r) => (
                   <tr key={String(r.invoice_id)}>
-                    <td className="px-4 py-3 font-semibold text-blue-600">
+                    <td className="px-4 py-3 font-semibold text-[#315EF5]">
                       <Link href={`/invoices/${r.invoice_id}`}>{String(r.invoice_number)}</Link>
                     </td>
                     <td className="px-4 py-3">{String(r.buyer_name)}</td>
@@ -120,7 +167,7 @@ export default function ReportsPage() {
         {tab === "exceptions" && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
                 <tr>
                   <th className="px-4 py-3">Invoice</th>
                   <th className="px-4 py-3">Buyer</th>
@@ -129,31 +176,23 @@ export default function ReportsPage() {
                   <th className="px-4 py-3">Expected vs Actual</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(exceptions?.items || []).length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-xs text-slate-500">
-                      No open exceptions across workspace invoices.
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {(exceptions?.items || []).map((r) => (
+                  <tr key={String(r.finding_id)}>
+                    <td className="px-4 py-3 font-semibold text-[#315EF5]">
+                      <Link href={`/invoices/${r.invoice_id}`}>{String(r.invoice_number)}</Link>
+                    </td>
+                    <td className="px-4 py-3">{String(r.buyer_name)}</td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={String(r.severity)} />
+                    </td>
+                    <td className="px-4 py-3 font-medium">{String(r.title)}</td>
+                    <td className="px-4 py-3 text-xs text-slate-500">
+                      Expected: {String(r.expected_value || "—")} | Actual:{" "}
+                      {String(r.actual_value || "—")}
                     </td>
                   </tr>
-                ) : (
-                  (exceptions?.items || []).map((r) => (
-                    <tr key={String(r.finding_id)}>
-                      <td className="px-4 py-3 font-semibold text-blue-600">
-                        <Link href={`/invoices/${r.invoice_id}`}>{String(r.invoice_number)}</Link>
-                      </td>
-                      <td className="px-4 py-3">{String(r.buyer_name)}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={String(r.severity)} />
-                      </td>
-                      <td className="px-4 py-3 font-medium text-slate-800">{String(r.title)}</td>
-                      <td className="px-4 py-3 text-xs text-slate-600">
-                        Expected: {String(r.expected_value || "—")} | Actual:{" "}
-                        {String(r.actual_value || "—")}
-                      </td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
@@ -162,10 +201,10 @@ export default function ReportsPage() {
         {tab === "buyer-summary" && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
                 <tr>
                   <th className="px-4 py-3">Buyer</th>
-                  <th className="px-4 py-3 text-right">Total Cases</th>
+                  <th className="px-4 py-3 text-right">Cases</th>
                   <th className="px-4 py-3 text-right">Blocked</th>
                   <th className="px-4 py-3 text-right">Ready</th>
                   <th className="px-4 py-3 text-right">Submitted</th>
@@ -173,15 +212,15 @@ export default function ReportsPage() {
                   <th className="px-4 py-3 text-right">Total Value</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {(buyerSummary?.items || []).map((r) => (
                   <tr key={String(r.buyer_id)}>
-                    <td className="px-4 py-3 font-semibold text-blue-600">
+                    <td className="px-4 py-3 font-semibold text-[#315EF5]">
                       <Link href={`/buyers/${r.buyer_id}`}>{String(r.buyer_name)}</Link>
                     </td>
                     <td className="px-4 py-3 text-right">{String(r.total_invoices)}</td>
-                    <td className="px-4 py-3 text-right text-red-700">{String(r.blocked_count)}</td>
-                    <td className="px-4 py-3 text-right text-teal-700">{String(r.ready_count)}</td>
+                    <td className="px-4 py-3 text-right text-red-600">{String(r.blocked_count)}</td>
+                    <td className="px-4 py-3 text-right text-teal-600">{String(r.ready_count)}</td>
                     <td className="px-4 py-3 text-right">{String(r.submitted_count)}</td>
                     <td className="px-4 py-3 text-right">{String(r.paid_count)}</td>
                     <td className="px-4 py-3 text-right font-semibold">
@@ -197,7 +236,7 @@ export default function ReportsPage() {
         {tab === "validation-history" && (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-950">
                 <tr>
                   <th className="px-4 py-3">Invoice</th>
                   <th className="px-4 py-3">Buyer</th>
@@ -207,10 +246,10 @@ export default function ReportsPage() {
                   <th className="px-4 py-3">Completed</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {(valHistory?.items || []).map((r) => (
                   <tr key={String(r.run_id)}>
-                    <td className="px-4 py-3 font-semibold text-blue-600">
+                    <td className="px-4 py-3 font-semibold text-[#315EF5]">
                       <Link href={`/invoices/${r.invoice_id}`}>{String(r.invoice_number)}</Link>
                     </td>
                     <td className="px-4 py-3">{String(r.buyer_name)}</td>
