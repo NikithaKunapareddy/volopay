@@ -13,7 +13,7 @@ import {
   Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { Input, PageHeader } from "@/components/ui/primitives";
+import { Input, PageHeader, TiltCard3D } from "@/components/ui/primitives";
 import { apiFetch } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import { ActivityEvent } from "@/types";
@@ -129,16 +129,18 @@ export default function ActivityTimelinePage() {
                   {bucket} ({list.length})
                 </h2>
                 <div className="relative ml-4 space-y-3 border-l-2 border-slate-200 pl-6 dark:border-slate-800">
-                  {list.map((ev) => {
+                  {list.map((ev, idx) => {
                     const expanded = expandedId === ev.id;
+                    const accents = ["emerald", "blue", "violet", "orange", "red"] as const;
                     return (
                       <div key={ev.id} className="relative">
-                        <div className="absolute -left-[35px] top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                        <div className="absolute -left-[35px] top-3 flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white shadow-sm dark:border-[#24344D] dark:bg-[#152238]">
                           <EventIcon action={ev.action} />
                         </div>
-                        <div
+                        <TiltCard3D
+                          accent={accents[idx % accents.length]}
                           onClick={() => setExpandedId(expanded ? null : ev.id)}
-                          className="cursor-pointer rounded-xl bg-white p-4 shadow-sm transition-colors hover:bg-slate-50/80 dark:bg-slate-900 dark:hover:bg-slate-800/40"
+                          className="p-4 shadow-sm"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +151,7 @@ export default function ActivityTimelinePage() {
                                 {ev.actor_label || "System"}
                               </span>
                               {ev.actor_label?.includes("MCP") && (
-                                <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                <span className="inline-flex items-center gap-1 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
                                   <Cpu className="h-3 w-3" /> MCP
                                 </span>
                               )}
@@ -162,11 +164,11 @@ export default function ActivityTimelinePage() {
                             {ev.description}
                           </p>
                           {expanded && ev.metadata_json && (
-                            <pre className="mt-2.5 overflow-x-auto rounded-lg bg-[#101629] p-3 font-mono text-[11px] text-teal-300">
+                            <pre className="mt-2.5 overflow-x-auto rounded-lg bg-[#0B1220] p-3 font-mono text-[11px] text-emerald-300">
                               {JSON.stringify(ev.metadata_json, null, 2)}
                             </pre>
                           )}
-                        </div>
+                        </TiltCard3D>
                       </div>
                     );
                   })}

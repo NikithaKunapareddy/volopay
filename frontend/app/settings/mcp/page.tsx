@@ -92,7 +92,7 @@ export default function McpSettingsPage() {
         title="Claude / MCP Integration Console"
         subtitle="Manage remote Streamable HTTP MCP keys, inspect registered tools, and test live tool calls."
         actions={
-          <Button size="sm" onClick={() => setCreateOpen(true)}>
+          <Button variant="spectrum" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
             Generate MCP API Key
           </Button>
@@ -191,6 +191,7 @@ export default function McpSettingsPage() {
                 ))}
               </Select>
               <Button
+                variant="emerald"
                 size="sm"
                 onClick={() => playgroundMut.mutate()}
                 disabled={playgroundMut.isPending}
